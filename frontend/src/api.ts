@@ -1,73 +1,28 @@
 /**
  * Tiny API helper.
  *
- * Locally: leave the API base empty so requests stay same-origin and Vite's
- * proxy forwards /api to Express.
+ * Locally: leave VITE_API_BASE_URL empty so requests stay same-origin
+ * and Vite's proxy forwards /api to Express.
  *
- * Published builds: the visitor (you) enters API base + access token in the UI.
- * Those values stay in sessionStorage — they are never baked into the bundle,
- * so the shipped app does not hardcode an open paid backend.
+ * Production (published app): default to the Railway API host.
+ * That host is a public URL, not a secret — Cursor publish strips .env files.
  */
 
-const API_BASE_KEY = "interview_api_base";
-const API_TOKEN_KEY = "interview_api_token";
+const RAILWAY_API_BASE =
+  "https://prototype-production-205b8128.up.railway.app";
 
-function normalizeBase(value: string): string {
-  return value.trim().replace(/\/$/, "");
-}
+const API_BASE = (
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
+  (import.meta.env.PROD ? RAILWAY_API_BASE : "")
+).replace(/\/$/, "");
 
-/** Env override for local/prod builds that inject VITE_API_BASE_URL. */
-function envApiBase(): string {
-  return normalizeBase(
-    (import.meta.env.VITE_API_BASE_URL as string | undefined) || "",
-  );
-}
-
-export function getStoredApiBase(): string {
-  try {
-    return normalizeBase(sessionStorage.getItem(API_BASE_KEY) || "");
-  } catch {
-    return "";
-  }
-}
-
-export function getStoredApiToken(): string {
-  try {
-    return (sessionStorage.getItem(API_TOKEN_KEY) || "").trim();
-  } catch {
-    return "";
-  }
-}
-
-export function saveApiSettings(base: string, token: string): void {
-  try {
-    sessionStorage.setItem(API_BASE_KEY, normalizeBase(base));
-    sessionStorage.setItem(API_TOKEN_KEY, token.trim());
-  } catch {
-    // Private mode / blocked storage — requests still use in-memory values via callers.
-  }
-}
-
-/** Effective API host: saved settings, then env, then same-origin (local proxy). */
-export function getApiBase(): string {
-  return getStoredApiBase() || envApiBase();
-}
-
+/** Shown in the UI so demos make the backend target obvious. */
 export function getApiBaseLabel(): string {
-  const base = getApiBase();
-  return base || "(same origin / Vite proxy)";
+  return API_BASE || "(same origin / Vite proxy)";
 }
 
 function apiUrl(path: string): string {
-  return `${getApiBase()}${path}`;
-}
-
-function authHeaders(json = false): HeadersInit {
-  const headers: Record<string, string> = {};
-  if (json) headers["Content-Type"] = "application/json";
-  const token = getStoredApiToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
-  return headers;
+  return `${API_BASE}${path}`;
 }
 
 export type AskResponse = {
@@ -93,7 +48,7 @@ export async function askClaude(
 ): Promise<AskResponse> {
   const response = await fetch(apiUrl("/api/ask"), {
     method: "POST",
-    headers: authHeaders(true),
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       prompt,
       context: options.context || undefined,
@@ -115,7 +70,6 @@ export async function extractPdf(file: File): Promise<ExtractResponse> {
 
   const response = await fetch(apiUrl("/api/extract-pdf"), {
     method: "POST",
-    headers: authHeaders(false),
     body: form,
   });
 

@@ -5,15 +5,7 @@
  */
 import { useEffect, useState } from "react";
 
-import {
-  askClaude,
-  checkHealth,
-  extractPdf,
-  getApiBaseLabel,
-  getStoredApiBase,
-  getStoredApiToken,
-  saveApiSettings,
-} from "./api";
+import { askClaude, checkHealth, extractPdf, getApiBaseLabel } from "./api";
 import "./App.css";
 
 type Results = {
@@ -35,29 +27,22 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"ask" | "extract" | null>(null);
   const [backendOk, setBackendOk] = useState<boolean | null>(null);
-  const [apiBaseInput, setApiBaseInput] = useState(() => getStoredApiBase());
-  const [apiTokenInput, setApiTokenInput] = useState(() => getStoredApiToken());
-  const [settingsSaved, setSettingsSaved] = useState(false);
-  const [apiLabel, setApiLabel] = useState(() => getApiBaseLabel());
-
-  function refreshHealth() {
-    setBackendOk(null);
-    checkHealth()
-      .then((health) => setBackendOk(Boolean(health.ok)))
-      .catch(() => setBackendOk(false));
-  }
 
   useEffect(() => {
-    refreshHealth();
+    let cancelled = false;
+    checkHealth()
+      .then((health) => {
+        if (cancelled) return;
+        setBackendOk(Boolean(health.ok));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setBackendOk(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  function onSaveSettings(event: React.FormEvent) {
-    event.preventDefault();
-    saveApiSettings(apiBaseInput, apiTokenInput);
-    setApiLabel(getApiBaseLabel());
-    setSettingsSaved(true);
-    refreshHealth();
-  }
 
   async function ensurePdfContext(selected: File | null): Promise<PdfContext | null> {
     if (!selected) return pdfContext;
@@ -142,60 +127,19 @@ function App() {
             ? "checking…"
             : backendOk
               ? "reachable"
-              : "unreachable (check API settings / backend)"}
+              : "unreachable (start /backend)"}
           {" · API: "}
-          {apiLabel}
+          {getApiBaseLabel()}
         </p>
       </header>
 
       <aside className="panel notice" aria-label="Privacy notice">
-        <h2>Before you upload</h2>
         <p className="hint">
-          Prompts and PDF text leave this browser and go to the API host you
-          configure below (your backend). That backend may send them to Anthropic
-          Claude to generate an answer. This page does not keep your files after
-          the request. Do not upload documents you are not allowed to share with
-          that backend or with Anthropic.
+          Prompts and PDF text are sent to your backend, which may call Anthropic
+          Claude. This page does not keep your files after the request — avoid
+          uploading documents you should not share.
         </p>
       </aside>
-
-      <form className="panel settings" onSubmit={onSaveSettings}>
-        <h2>API settings</h2>
-        <p className="hint">
-          Published builds do not ship a backend URL or access token. Paste your
-          API host and the same <code>INTERVIEW_API_TOKEN</code> you set on the
-          server. Values stay in this browser tab only (session storage).
-          Locally you can leave both blank to use the Vite proxy.
-        </p>
-        <label className="field">
-          <span>API base URL</span>
-          <input
-            type="url"
-            value={apiBaseInput}
-            onChange={(event) => {
-              setApiBaseInput(event.target.value);
-              setSettingsSaved(false);
-            }}
-            placeholder="https://your-api-host.example.com"
-            autoComplete="off"
-          />
-        </label>
-        <label className="field">
-          <span>Access token</span>
-          <input
-            type="password"
-            value={apiTokenInput}
-            onChange={(event) => {
-              setApiTokenInput(event.target.value);
-              setSettingsSaved(false);
-            }}
-            placeholder="Same value as INTERVIEW_API_TOKEN"
-            autoComplete="off"
-          />
-        </label>
-        <button type="submit">Save for this tab</button>
-        {settingsSaved ? <p className="hint">Saved in session storage.</p> : null}
-      </form>
 
       <section className="grid">
         <form className="panel" onSubmit={onExtract}>
@@ -231,9 +175,8 @@ function App() {
           <p className="hint">
             Sends your prompt
             {file || pdfContext
-              ? " with PDF text as context"
-              : " (add a PDF in step 1 to ground the answer)"}{" "}
-            to your configured API.
+              ? " with PDF text as context."
+              : " — add a PDF in step 1 to ground the answer."}
           </p>
           <textarea
             value={prompt}

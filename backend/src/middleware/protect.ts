@@ -1,7 +1,8 @@
 /**
- * Shared guards for paid / upload routes:
- * - Bearer token when INTERVIEW_API_TOKEN is set (required on Railway)
- * - Per-IP rate limits so a public UI cannot freely burn Claude spend
+ * Guards for paid / upload routes.
+ * Rate limits always apply. An access token is optional: if
+ * INTERVIEW_API_TOKEN is set, require Authorization: Bearer <token>.
+ * (Not required in the UI — only if you choose to set the env var.)
  */
 import type { RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
@@ -10,30 +11,10 @@ function expectedToken(): string {
   return process.env.INTERVIEW_API_TOKEN?.trim() || "";
 }
 
-function isHostedDeploy(): boolean {
-  return Boolean(
-    process.env.RAILWAY_ENVIRONMENT ||
-      process.env.RAILWAY_PROJECT_ID ||
-      process.env.REQUIRE_API_TOKEN === "1",
-  );
-}
-
-/**
- * When INTERVIEW_API_TOKEN is set, require Authorization: Bearer <token>.
- * On Railway (or REQUIRE_API_TOKEN=1), refuse to run open if the token is missing.
- */
+/** If INTERVIEW_API_TOKEN is set, require a matching Bearer token. */
 export const requireApiToken: RequestHandler = (req, res, next) => {
   const expected = expectedToken();
-
   if (!expected) {
-    if (isHostedDeploy()) {
-      res.status(503).json({
-        error:
-          "Server misconfigured: set INTERVIEW_API_TOKEN on Railway so Ask/Extract are not open to the internet.",
-      });
-      return;
-    }
-    // Local interview loop: allow without a token when unset.
     next();
     return;
   }
@@ -43,7 +24,7 @@ export const requireApiToken: RequestHandler = (req, res, next) => {
 
   if (!provided || provided !== expected) {
     res.status(401).json({
-      error: "Unauthorized. Set the same access token in the UI that INTERVIEW_API_TOKEN uses on the server.",
+      error: "Unauthorized. This server requires INTERVIEW_API_TOKEN.",
     });
     return;
   }
@@ -60,7 +41,7 @@ export const askRateLimit = rateLimit({
   message: { error: "Too many Ask requests. Try again in a few minutes." },
 });
 
-/** Slightly higher limit for PDF extract (cheaper than Claude, still abuseable). */
+/** Slightly higher limit for PDF extract. */
 export const extractRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
