@@ -1,8 +1,11 @@
 # Interview AI Starter
 
-Standalone foundation for a timed AI prototyping interview (separate from other portfolio apps). Stack: React + Vite on Vercel, Express + TypeScript on Railway, Claude called only from the backend.
+Standalone foundation for a timed AI prototyping interview (separate from other portfolio apps). Stack: React + Vite on Grok Build (`*.apps.grok.bot`), Express + TypeScript on Railway, Claude called only from the backend.
 
 This repo is intentionally thin. It gives you working upload → extract, prompt → Claude, health checks, evals, and deploy wiring — not product features. When the interview prompt arrives, extend these endpoints and the single frontend page.
+
+**Live demo:** https://prototype.apps.grok.bot  
+**API:** Railway service (public URL baked into the production frontend).
 
 ## Problem
 
@@ -22,14 +25,14 @@ One paragraph on the end-to-end product: input → AI step(s) → output a human
 ┌────────────────┐        ┌────────────────────┐        ┌─────────────┐
 │   Frontend     │───────▶│      Backend       │───────▶│   Claude    │
 │ React + Vite   │  HTTP  │ Express + TypeScript│  API   │ (Anthropic) │
-│   (Vercel)     │◀───────│     (Railway)      │◀───────│             │
+│ (Grok Build)   │◀───────│     (Railway)      │◀───────│             │
 └────────────────┘        └────────────────────┘        └─────────────┘
 ```
 
-- **`/frontend`** — React + TypeScript SPA (Vite). File upload, prompt box, results panel. Talks only to your API (never to Anthropic directly).
+- **`/frontend`** — React + TypeScript SPA (Vite). File upload, prompt box, results panel. Talks only to your API (never to Anthropic directly). Published via Grok Build to `https://prototype.apps.grok.bot`.
 - **`/backend`** — Express + TypeScript. Routes:
   - `GET /health` (and `GET /api/health`) — liveness + whether `ANTHROPIC_API_KEY` is loaded
-  - `POST /api/ask` — `{ prompt }` → Claude text answer
+  - `POST /api/ask` — `{ prompt }` → Claude text answer (PDF text is embedded in the prompt by the UI)
   - `POST /api/extract-pdf` — multipart field `file` → extracted PDF text
 - **Claude** — `@anthropic-ai/sdk` on the server only. Key stays in env vars.
 - **`/evals`** — tiny scripted checks against the live API (`npm run evals`).
@@ -57,10 +60,10 @@ Cases live in `evals/cases.json`. Claude-dependent cases are skipped if the key 
 
 - **Anthropic API key** — server-only (`ANTHROPIC_API_KEY`). Never prefix with `VITE_`.
 - **Uploaded PDFs** — processed in memory on the backend for this starter; nothing is written to disk or a database yet. The UI notes that prompts/PDFs go to your backend (and may reach Anthropic).
-- **CORS** — backend `CLIENT_ORIGIN` allowlist (localhost + your published app origin).
+- **CORS** — backend `CLIENT_ORIGIN` allowlist (localhost + `https://prototype.apps.grok.bot`).
 - **Rate limits** — per-IP limits on Ask and PDF extract.
 - **Optional token** — if you set `INTERVIEW_API_TOKEN` on the server, Ask/Extract require a Bearer token (off by default for the demo).
-- **Frontend config** — production builds default to your Railway URL in code (public host). Locally the Vite proxy works with an empty base URL.
+- **Frontend config** — production builds default to your Railway URL in code (public host). Grok Build strips `.env.production`, so do not rely on env files for the published app. Locally the Vite proxy works with an empty base URL.
 
 _(Add any third-party systems the interview prompt requires.)_
 
@@ -111,7 +114,7 @@ Open http://localhost:5173 — upload `evals/fixtures/hello.pdf`, then send a sh
 
 ---
 
-## Deploy walkthrough (GitHub → Railway → Vercel)
+## Deploy walkthrough (GitHub → Railway → Grok Build)
 
 Do these in order. Backend first, so the frontend has a URL to call.
 
@@ -129,7 +132,7 @@ git remote add origin https://github.com/<you>/<repo>.git   # if not already set
 git push -u origin main
 ```
 
-3. Confirm `frontend/`, `backend/`, `evals/`, `README.md`, and `vercel.json` are on GitHub.
+3. Confirm `frontend/`, `backend/`, `evals/`, and `README.md` are on GitHub.
 4. Confirm `.env` files are **not** on GitHub (only `*.example`).
 
 ### B. Deploy backend to Railway
@@ -140,15 +143,16 @@ git push -u origin main
 3. With Root Directory = `backend`, Railway should pick up:
    - Build: `npm install && npm run build`
    - Start: `npm start`  
-   (There is also a root `railway.toml` fallback if the service is pointed at the monorepo root.)
+   (There is also a root `railway.toml` / `backend/Dockerfile` fallback for Node 22 + pdf2json.)
 4. Variables → add:
    - `ANTHROPIC_API_KEY` = your key
-   - `CLIENT_ORIGIN` = include `https://prototype.apps.grok.bot` and localhost while testing
+   - `CLIENT_ORIGIN` = `http://localhost:5173,http://127.0.0.1:5173,https://prototype.apps.grok.bot`
    - `ANTHROPIC_MODEL` (optional)
    - `INTERVIEW_API_TOKEN` (optional — only if you want Bearer auth on Ask/Extract)
 5. Generate a public domain (Railway → Settings → Networking → Generate Domain).
-6. Copy the HTTPS URL, e.g. `https://backend-production-xxxx.up.railway.app`.
-7. Verify:
+6. Copy the HTTPS URL, e.g. `https://your-service.up.railway.app`.
+7. Align the domain **target port** with the process `PORT` (listen on `0.0.0.0`).
+8. Verify:
 
 ```bash
 curl https://YOUR-RAILWAY-URL/health
@@ -156,23 +160,23 @@ curl https://YOUR-RAILWAY-URL/health
 
 You should see `{"ok":true,...}`.
 
-### C. Deploy frontend to Vercel
+### C. Publish frontend on Grok Build
 
-1. Go to [Vercel](https://vercel.com) → **Add New Project** → import the same GitHub repo.
-2. Vercel should read root `vercel.json` (builds `frontend/`, publishes `frontend/dist`).
-3. Deploy (or rely on the Railway URL baked into the production frontend).
-4. Copy the Vercel URL, e.g. `https://your-app.vercel.app`.
+1. From the Cloud Agent / Grok Build chat for this project, publish the **`frontend`** folder (not the monorepo root).
+2. Confirm the publish when prompted (or rely on Auto-Publish if it is enabled).
+3. Open the live app, e.g. `https://prototype.apps.grok.bot`.
+4. Production builds call Railway via the API base URL in `frontend/src/api.ts` (Grok Build does not ship `.env.production`).
 
 ### D. Connect CORS
 
-1. Railway → Variables → set `CLIENT_ORIGIN` to every browser origin you use (localhost + Cursor/Vercel URL).
+1. Railway → Variables → ensure `CLIENT_ORIGIN` includes `https://prototype.apps.grok.bot` (and localhost for local UI).
 2. Redeploy Railway after env changes.
-3. Open the app → upload a PDF → send a prompt → confirm Results fill in.
+3. Open the Grok Build URL → upload a PDF → ask a question about it → confirm Results use the document.
 4. If the browser blocks the request, check DevTools → Network (usually CORS).
 
 ### E. Optional: git-based Railway deploys
 
-If Railway is GitHub-connected, pushes to `main` can auto-redeploy the backend (same idea as Vercel for the frontend). If not, deploy manually from your machine with the Railway CLI when needed:
+If Railway is GitHub-connected, pushes to `main` can auto-redeploy the backend. If not, deploy manually from your machine with the Railway CLI when needed:
 
 ```bash
 # from repo root, with Railway CLI logged in
@@ -184,9 +188,8 @@ railway up backend --path-as-root
 ## Repo map
 
 ```text
-frontend/          Vite + React UI
-backend/           Express API (Claude + PDF extract)
+frontend/          Vite + React UI (published on Grok Build)
+backend/           Express API on Railway (Claude + PDF extract)
 evals/             pass/fail checks against the API
-vercel.json        Vercel build for /frontend
 README.md          this file
 ```
