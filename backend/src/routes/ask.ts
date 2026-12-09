@@ -1,6 +1,7 @@
 /**
  * POST /api/ask
- * Body: { "prompt": "..." }
+ * Body: { "prompt": "...", "context"?: "...", "filename"?: "..." }
+ * Optional PDF/document text is prepended so Claude can answer with that context.
  * Calls Claude on the server and returns { answer, model }.
  */
 import { Router } from "express";
@@ -9,22 +10,52 @@ import { askClaude } from "../services/claude.js";
 
 export const askRouter = Router();
 
+const MAX_PROMPT = 20_000;
+const MAX_CONTEXT = 100_000;
+
+function buildMessage(prompt: string, context: string, filename: string): string {
+  if (!context) return prompt;
+
+  const label = filename || "document";
+  return [
+    `Use the following document as primary context when answering.`,
+    `Document name: ${label}`,
+    ``,
+    `--- BEGIN DOCUMENT ---`,
+    context,
+    `--- END DOCUMENT ---`,
+    ``,
+    `Question:`,
+    prompt,
+  ].join("\n");
+}
+
 askRouter.post("/", async (req, res) => {
   try {
     const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+    const context =
+      typeof req.body?.context === "string" ? req.body.context.trim() : "";
+    const filename =
+      typeof req.body?.filename === "string" ? req.body.filename.trim() : "";
 
     if (!prompt) {
       res.status(400).json({ error: 'Request body must include a non-empty "prompt" string.' });
       return;
     }
 
-    // Soft guard so a runaway client cannot burn the whole API budget.
-    if (prompt.length > 20_000) {
-      res.status(400).json({ error: "Prompt is too long (max 20,000 characters)." });
+    // Soft guards so a runaway client cannot burn the whole API budget.
+    if (prompt.length > MAX_PROMPT) {
+      res.status(400).json({ error: `Prompt is too long (max ${MAX_PROMPT.toLocaleString()} characters).` });
+      return;
+    }
+    if (context.length > MAX_CONTEXT) {
+      res.status(400).json({
+        error: `Document context is too long (max ${MAX_CONTEXT.toLocaleString()} characters). Try a shorter PDF.`,
+      });
       return;
     }
 
-    const result = await askClaude(prompt);
+    const result = await askClaude(buildMessage(prompt, context, filename));
     res.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";

@@ -46,7 +46,8 @@ app.use(
   }),
 );
 
-app.use(express.json({ limit: "1mb" }));
+// PDF text context for /api/ask can be large; keep a modest ceiling.
+app.use(express.json({ limit: "2mb" }));
 
 // Simple liveness check — useful for Railway and for evals.
 app.get("/health", (_req, res) => {

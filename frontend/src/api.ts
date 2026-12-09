@@ -40,11 +40,24 @@ export type ExtractResponse = {
   text: string;
 };
 
-export async function askClaude(prompt: string): Promise<AskResponse> {
+export type AskOptions = {
+  /** Extracted PDF / document text Claude should use as context. */
+  context?: string;
+  filename?: string;
+};
+
+export async function askClaude(
+  prompt: string,
+  options: AskOptions = {},
+): Promise<AskResponse> {
   const response = await fetch(apiUrl("/api/ask"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt }),
+    body: JSON.stringify({
+      prompt,
+      context: options.context || undefined,
+      filename: options.filename || undefined,
+    }),
   });
 
   const data = (await response.json()) as AskResponse & { error?: string };
