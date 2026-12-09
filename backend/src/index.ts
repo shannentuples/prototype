@@ -1,0 +1,69 @@
+/**
+ * Express API entrypoint.
+ *
+ * Deploy target: Railway (Node service).
+ * Local: `npm run dev` from /backend (or `npm run dev` from repo root).
+ */
+import "dotenv/config";
+import cors from "cors";
+import express from "express";
+
+import { askRouter } from "./routes/ask.js";
+import { extractRouter } from "./routes/extract.js";
+
+const app = express();
+
+// Railway injects PORT. Locally we default to 4000.
+const port = Number(process.env.PORT ?? 4000);
+
+// Comma-separated list so you can allow localhost + your Vercel URL.
+// Example: CLIENT_ORIGIN=http://localhost:5173,https://your-app.vercel.app
+const clientOrigins = (process.env.CLIENT_ORIGIN ?? "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Non-browser clients (curl, Railway health checks, evals) often omit Origin.
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      if (clientOrigins.includes(origin) || clientOrigins.includes("*")) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
+  }),
+);
+
+app.use(express.json({ limit: "1mb" }));
+
+// Simple liveness check — useful for Railway and for evals.
+app.get("/health", (_req, res) => {
+  res.json({
+    ok: true,
+    service: "interview-ai-backend",
+    hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
+  });
+});
+
+// Same health route under /api so the Vite proxy (/api → backend) can hit it.
+app.get("/api/health", (_req, res) => {
+  res.json({
+    ok: true,
+    service: "interview-ai-backend",
+    hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
+  });
+});
+
+app.use("/api/ask", askRouter);
+app.use("/api/extract-pdf", extractRouter);
+
+app.listen(port, () => {
+  console.log(`Backend listening on http://localhost:${port}`);
+  console.log(`CORS allowing: ${clientOrigins.join(", ")}`);
+});

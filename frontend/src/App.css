@@ -1,0 +1,152 @@
+:root {
+  color: #14201c;
+  background:
+    radial-gradient(circle at top left, rgba(34, 120, 102, 0.16), transparent 40%),
+    linear-gradient(180deg, #f4f7f5 0%, #e7eee9 100%);
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.page {
+  width: min(960px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 2.5rem 0 3rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.header h1 {
+  margin: 0.2rem 0 0.5rem;
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  letter-spacing: -0.03em;
+}
+
+.eyebrow {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.75rem;
+  color: #2f6f5e;
+  font-weight: 700;
+}
+
+.lede,
+.hint,
+.status {
+  color: #40554d;
+}
+
+.lede {
+  margin: 0;
+  max-width: 42rem;
+}
+
+.status {
+  margin: 0.75rem 0 0;
+  font-size: 0.92rem;
+}
+
+.grid {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 800px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.panel {
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid #c9d7d0;
+  border-radius: 14px;
+  padding: 1rem 1.1rem 1.15rem;
+  display: grid;
+  gap: 0.75rem;
+  box-shadow: 0 10px 30px rgba(20, 40, 32, 0.05);
+}
+
+.panel h2,
+.panel h3 {
+  margin: 0;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+input[type="file"],
+textarea,
+button {
+  font: inherit;
+}
+
+textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid #b7c8bf;
+  border-radius: 10px;
+  padding: 0.75rem;
+  background: #fff;
+}
+
+button {
+  justify-self: start;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.65rem 1.1rem;
+  background: #1f6b57;
+  color: #fff;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.results pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #0f1f1a;
+  color: #e8f2ed;
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  max-height: 28rem;
+  overflow: auto;
+}
+
+.error {
+  margin: 0;
+  color: #9b1c1c;
+  background: #fdecec;
+  border: 1px solid #f2c1c1;
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}

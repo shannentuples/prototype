@@ -1,0 +1,31 @@
+[
+  {
+    "id": "health-ok",
+    "type": "health",
+    "description": "Backend /health returns ok: true"
+  },
+  {
+    "id": "ask-rejects-empty",
+    "type": "ask",
+    "description": "Empty prompt should return 400",
+    "prompt": "",
+    "expectStatus": 400
+  },
+  {
+    "id": "ask-echo-keyword",
+    "type": "ask",
+    "description": "Claude should mention the keyword INTERVIEW_OK in its answer",
+    "prompt": "Reply with exactly one short sentence that includes the token INTERVIEW_OK and nothing sensitive.",
+    "expectStatus": 200,
+    "expectIncludes": ["INTERVIEW_OK"],
+    "requiresAnthropicKey": true
+  },
+  {
+    "id": "extract-pdf-text",
+    "type": "extract",
+    "description": "PDF fixture should extract the phrase Hello Interview PDF",
+    "fixture": "fixtures/hello.pdf",
+    "expectStatus": 200,
+    "expectIncludes": ["Hello Interview PDF"]
+  }
+]

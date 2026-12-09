@@ -1,0 +1,194 @@
+# Interview AI Starter
+
+Standalone foundation for a timed AI prototyping interview (separate from other portfolio apps). Stack: React + Vite on Vercel, Express + TypeScript on Railway, Claude called only from the backend.
+
+This repo is intentionally thin. It gives you working upload → extract, prompt → Claude, health checks, evals, and deploy wiring — not product features. When the interview prompt arrives, extend these endpoints and the single frontend page.
+
+## Problem
+
+_(Fill in once you receive the interview prompt.)_
+
+What user or business problem are you solving? What constraint makes this hard without AI?
+
+## Solution
+
+_(Fill in once you receive the interview prompt.)_
+
+One paragraph on the end-to-end product: input → AI step(s) → output a human can trust.
+
+## How it works (architecture)
+
+```
+┌────────────────┐        ┌────────────────────┐        ┌─────────────┐
+│   Frontend     │───────▶│      Backend       │───────▶│   Claude    │
+│ React + Vite   │  HTTP  │ Express + TypeScript│  API   │ (Anthropic) │
+│   (Vercel)     │◀───────│     (Railway)      │◀───────│             │
+└────────────────┘        └────────────────────┘        └─────────────┘
+```
+
+- **`/frontend`** — React + TypeScript SPA (Vite). File upload, prompt box, results panel. Talks only to your API (never to Anthropic directly).
+- **`/backend`** — Express + TypeScript. Routes:
+  - `GET /health` (and `GET /api/health`) — liveness + whether `ANTHROPIC_API_KEY` is loaded
+  - `POST /api/ask` — `{ prompt }` → Claude text answer
+  - `POST /api/extract-pdf` — multipart field `file` → extracted PDF text
+- **Claude** — `@anthropic-ai/sdk` on the server only. Key stays in env vars.
+- **`/evals`** — tiny scripted checks against the live API (`npm run evals`).
+
+Locally, Vite proxies `/api` (and `/health`) to `http://localhost:4000`.
+
+## AI approach and evals
+
+_(Expand for the real prompt.)_
+
+Current foundation approach:
+
+1. Keep the model call behind `/api/ask` so the browser never sees the key.
+2. Keep PDF parsing behind `/api/extract-pdf` so you can later add size limits, malware checks, or chunking in one place.
+3. Run a small eval suite early so regressions are obvious while you iterate under time pressure.
+
+```bash
+# Backend must already be running on :4000
+npm run evals
+```
+
+Cases live in `evals/cases.json`. Claude-dependent cases are skipped if the key is missing.
+
+## Permissions / data access
+
+- **Anthropic API key** — server-only (`ANTHROPIC_API_KEY`). Never prefix with `VITE_`.
+- **Uploaded PDFs** — processed in memory on the backend for this starter; nothing is written to disk or a database yet.
+- **CORS** — backend `CLIENT_ORIGIN` allowlist (localhost + your Vercel URL).
+- **Frontend config** — `VITE_API_BASE_URL` is public by design (Railway URL only).
+
+_(Add any third-party systems the interview prompt requires.)_
+
+## Tradeoffs
+
+- **Simple Express monolith vs. serverless functions** — one long-lived Node service on Railway is easier to reason about for PDF + Claude during an interview.
+- **In-memory PDF parse vs. object storage** — fine for demos; not durable or multi-instance safe.
+- **No auth** — fastest path for a prototype; not acceptable if real user documents are involved.
+- **Single-page UI** — easy to explain; split into routes/components once the product shape is clear.
+
+## What I'd do next
+
+_(Rewrite for the real prompt. Starter ideas:)_
+
+- Add authentication and per-user isolation if documents are sensitive.
+- Chunk long PDF text before sending to Claude; add citations back to page numbers.
+- Persist runs + eval results so you can show improvement over the session.
+- Stream Claude tokens to the UI for a snappier demo.
+- Add rate limiting and stricter upload validation before sharing a public URL.
+
+## How to run locally
+
+### 1. Install
+
+```bash
+npm install
+cp backend/.env.example backend/.env
+# put your Anthropic key in backend/.env
+```
+
+### 2. Run both apps
+
+```bash
+npm run dev:backend   # http://localhost:4000
+npm run dev:frontend  # http://localhost:5173
+```
+
+Or from the root: `npm run dev` (starts both).
+
+### 3. Smoke test
+
+```bash
+curl http://localhost:4000/health
+npm run evals
+```
+
+Open http://localhost:5173 — upload `evals/fixtures/hello.pdf`, then send a short prompt.
+
+---
+
+## Deploy walkthrough (GitHub → Railway → Vercel)
+
+Do these in order. Backend first, so the frontend has a URL to call.
+
+### A. Push to GitHub
+
+1. Create a new empty GitHub repo (no README/license if this folder already has them).
+2. From this project root:
+
+```bash
+git status
+git add .
+git commit -m "Interview AI starter: Vite frontend + Express backend foundation"
+git branch -M main
+git remote add origin https://github.com/<you>/<repo>.git   # if not already set
+git push -u origin main
+```
+
+3. Confirm `frontend/`, `backend/`, `evals/`, `README.md`, and `vercel.json` are on GitHub.
+4. Confirm `.env` files are **not** on GitHub (only `*.example`).
+
+### B. Deploy backend to Railway
+
+1. Go to [Railway](https://railway.app) → **New Project** → **Deploy from GitHub repo** → select this repo.
+2. Add a service pointed at the **`backend`** folder (Root Directory = `backend`).
+3. Set the start command if Railway does not detect it:
+   - Build: `npm install && npm run build`
+   - Start: `npm start`
+4. Variables → add:
+   - `ANTHROPIC_API_KEY` = your key
+   - `CLIENT_ORIGIN` = `http://localhost:5173` for now (you will add the Vercel URL next)
+   - `ANTHROPIC_MODEL` (optional)
+5. Generate a public domain (Railway → Settings → Networking → Generate Domain).
+6. Copy the HTTPS URL, e.g. `https://backend-production-xxxx.up.railway.app`.
+7. Verify:
+
+```bash
+curl https://YOUR-RAILWAY-URL/health
+```
+
+You should see `{"ok":true,...}`.
+
+### C. Deploy frontend to Vercel
+
+1. Go to [Vercel](https://vercel.com) → **Add New Project** → import the same GitHub repo.
+2. Vercel should read root `vercel.json` (builds `frontend/`, publishes `frontend/dist`).
+3. Environment Variables → Production:
+   - `VITE_API_BASE_URL` = `https://YOUR-RAILWAY-URL` (no trailing slash)
+4. Deploy.
+5. Copy the Vercel URL, e.g. `https://your-app.vercel.app`.
+
+### D. Connect CORS both ways
+
+1. Back in Railway → Variables → update:
+
+```text
+CLIENT_ORIGIN=http://localhost:5173,https://your-app.vercel.app
+```
+
+2. Redeploy the Railway service (or wait for the restart after env change).
+3. Open the Vercel URL → upload a PDF → send a prompt → confirm Results fill in.
+4. If the browser blocks the request, check DevTools → Network: usually a missing/incorrect `CLIENT_ORIGIN` or a trailing slash on `VITE_API_BASE_URL`.
+
+### E. Optional: git-based Railway deploys
+
+If Railway is GitHub-connected, pushes to `main` can auto-redeploy the backend (same idea as Vercel for the frontend). If not, deploy manually from your machine with the Railway CLI when needed:
+
+```bash
+# from repo root, with Railway CLI logged in
+railway up backend --path-as-root
+```
+
+---
+
+## Repo map
+
+```text
+frontend/          Vite + React UI
+backend/           Express API (Claude + PDF extract)
+evals/             pass/fail checks against the API
+vercel.json        Vercel build for /frontend
+README.md          this file
+```

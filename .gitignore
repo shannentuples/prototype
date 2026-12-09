@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+build/
+.vercel/
+
+# Env files (commit only *.example)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Logs / OS / TS
+*.log
+.DS_Store
+*.tsbuildinfo

@@ -1,0 +1,5 @@
+/* Keep global resets minimal — App.css owns the foundation look. */
+html,
+body {
+  height: 100%;
+}
