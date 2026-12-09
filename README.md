@@ -133,10 +133,12 @@ git push -u origin main
 ### B. Deploy backend to Railway
 
 1. Go to [Railway](https://railway.app) → **New Project** → **Deploy from GitHub repo** → select this repo.
-2. Add a service pointed at the **`backend`** folder (Root Directory = `backend`).
-3. Set the start command if Railway does not detect it:
+2. **Important:** open the service → **Settings** → set **Root Directory** to `backend` (not the repo root).  
+   If Root Directory stays `/`, Railpack looks at the npm workspaces root and fails with “no start command”.
+3. With Root Directory = `backend`, Railway should pick up:
    - Build: `npm install && npm run build`
-   - Start: `npm start`
+   - Start: `npm start`  
+   (There is also a root `railway.toml` fallback if the service is pointed at the monorepo root.)
 4. Variables → add:
    - `ANTHROPIC_API_KEY` = your key
    - `CLIENT_ORIGIN` = `http://localhost:5173` for now (you will add the Vercel URL next)
