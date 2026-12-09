@@ -165,7 +165,7 @@ You should see `{"ok":true,...}`.
 1. Back in Railway → Variables → update:
 
 ```text
-CLIENT_ORIGIN=http://localhost:5173,https://your-app.vercel.app
+CLIENT_ORIGIN=http://localhost:5173,http://127.0.0.1:5173,https://your-app.vercel.app
 ```
 
 2. Redeploy the Railway service (or wait for the restart after env change).
