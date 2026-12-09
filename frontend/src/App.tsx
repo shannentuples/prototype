@@ -20,7 +20,6 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"ask" | "extract" | null>(null);
   const [backendOk, setBackendOk] = useState<boolean | null>(null);
-  const [hasKey, setHasKey] = useState<boolean | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -28,12 +27,10 @@ function App() {
       .then((health) => {
         if (cancelled) return;
         setBackendOk(Boolean(health.ok));
-        setHasKey(Boolean(health.hasAnthropicKey));
       })
       .catch(() => {
         if (cancelled) return;
         setBackendOk(false);
-        setHasKey(null);
       });
     return () => {
       cancelled = true;
