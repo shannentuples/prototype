@@ -5,9 +5,6 @@ WORKDIR /app
 
 # Copy manifests first for better layer caching.
 COPY package.json ./
-# Prefer lockfile when present (copied from repo root context if configured).
-COPY package-lock.json* ./
-
 RUN npm install
 
 COPY tsconfig.json ./
