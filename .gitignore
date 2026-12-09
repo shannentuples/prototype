@@ -6,11 +6,12 @@ dist/
 build/
 .vercel/
 
-# Env files (commit only *.example)
+# Env files (commit *.example and non-secret production Vite config)
 .env
 .env.*
 !.env.example
 !**/.env.example
+!frontend/.env.production
 
 # Logs / OS / TS
 *.log
