@@ -1,12 +1,2 @@
-# Railway monorepo config: run the Express API from /backend.
-# Prefer setting the service Root Directory to "backend" in the Railway UI.
-# This file is a fallback when the service root is the repo root.
-
-[build]
-builder = "NIXPACKS"
-buildCommand = "npm install && npm run build --workspace=backend"
-
-[deploy]
-startCommand = "npm run start --workspace=backend"
-healthcheckPath = "/health"
-healthcheckTimeout = 30
+# Prefer setting Railway Root Directory to "backend".
+# Backend uses backend/Dockerfile (Node 22) via backend/railway.toml.

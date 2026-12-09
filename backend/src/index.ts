@@ -8,12 +8,8 @@ import "dotenv/config";
 import cors from "cors";
 import express from "express";
 
-import { ensurePdfDomPolyfills } from "./polyfills.js";
 import { askRouter } from "./routes/ask.js";
 import { extractRouter } from "./routes/extract.js";
-
-// pdf-parse / pdfjs may expect browser globals; polyfill before routes load them.
-ensurePdfDomPolyfills();
 
 const app = express();
 
