@@ -7,10 +7,18 @@
  * On Vercel: set VITE_API_BASE_URL to your Railway URL
  * (e.g. https://your-service.up.railway.app) — no trailing slash.
  */
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(
-  /\/$/,
-  "",
-) ?? "";
+/**
+ * Production default is the public Railway API host (not a secret).
+ * Cursor publish strips `.env.production`, so keep the live URL in code.
+ * Local `vite` still prefers VITE_API_BASE_URL / the proxy when unset.
+ */
+const RAILWAY_API_BASE =
+  "https://prototype-production-205b8128.up.railway.app";
+
+const API_BASE = (
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
+  (import.meta.env.PROD ? RAILWAY_API_BASE : "")
+).replace(/\/$/, "");
 
 /** Shown in the UI so demos make the backend target obvious. */
 export function getApiBaseLabel(): string {
