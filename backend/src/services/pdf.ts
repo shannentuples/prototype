@@ -5,22 +5,29 @@
  * never needs to load a heavy PDF library, and so you can later add virus
  * scanning / size limits in one place.
  *
- * pdf-parse v1's package entrypoint runs a debug script on import (looks for
- * a test PDF). Import the library file directly to avoid that side effect.
- */
-// @ts-expect-error pdf-parse has no types for the deep lib path
-import pdf from "pdf-parse/lib/pdf-parse.js";
-
-/**
- * Extract plain text from a PDF buffer (e.g. from multer memoryStorage).
+ * pdf-parse v2 needs Node 20+ (DOMMatrix). Railway is pinned to Node 22 via
+ * nixpacks.toml / .nvmrc. Import is done inside this function so /health can
+ * boot even if PDF deps misbehave.
  */
 export async function extractTextFromPdf(buffer: Buffer): Promise<{
   text: string;
   numpages: number;
 }> {
-  const result = await pdf(buffer);
-  return {
-    text: (result.text ?? "").trim(),
-    numpages: result.numpages ?? 0,
-  };
+  const { PDFParse } = await import("pdf-parse");
+  const parser = new PDFParse({ data: buffer });
+
+  try {
+    const result = await parser.getText();
+    const text = (result.text ?? "").trim();
+    const numpages =
+      typeof result.total === "number"
+        ? result.total
+        : Array.isArray(result.pages)
+          ? result.pages.length
+          : 0;
+
+    return { text, numpages };
+  } finally {
+    await parser.destroy?.();
+  }
 }
