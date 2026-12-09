@@ -39,7 +39,9 @@ app.use(
         callback(null, true);
         return;
       }
-      callback(new Error(`CORS blocked for origin: ${origin}`));
+      // Deny without throwing — throwing here can crash the request hard on some hosts.
+      console.warn(`CORS blocked for origin: ${origin}`);
+      callback(null, false);
     },
   }),
 );
@@ -68,7 +70,16 @@ app.use("/api/ask", askRouter);
 app.use("/api/extract-pdf", extractRouter);
 
 // Bind 0.0.0.0 so Railway's proxy can reach the process (not just localhost).
+// The public domain's "target port" in Railway must match this same PORT value.
 app.listen(port, "0.0.0.0", () => {
   console.log(`Backend listening on 0.0.0.0:${port}`);
+  console.log(`Set Railway domain target port to: ${port}`);
   console.log(`CORS allowing: ${clientOrigins.join(", ")}`);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("uncaughtException", err);
+});
+process.on("unhandledRejection", (err) => {
+  console.error("unhandledRejection", err);
 });
