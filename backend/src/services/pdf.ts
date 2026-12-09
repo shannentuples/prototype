@@ -5,10 +5,11 @@
  * never needs to load a heavy PDF library, and so you can later add virus
  * scanning / size limits in one place.
  *
- * We use pdf-parse v1 (pdf.js-based, Node-friendly) rather than the v2 API,
- * which pulls in browser DOM globals that break on older Node runtimes.
+ * pdf-parse v1's package entrypoint runs a debug script on import (looks for
+ * a test PDF). Import the library file directly to avoid that side effect.
  */
-import pdf from "pdf-parse";
+// @ts-expect-error pdf-parse has no types for the deep lib path
+import pdf from "pdf-parse/lib/pdf-parse.js";
 
 /**
  * Extract plain text from a PDF buffer (e.g. from multer memoryStorage).
