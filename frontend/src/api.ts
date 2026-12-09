@@ -12,6 +12,11 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.repl
   "",
 ) ?? "";
 
+/** Shown in the UI so demos make the backend target obvious. */
+export function getApiBaseLabel(): string {
+  return API_BASE || "(same origin / Vite proxy)";
+}
+
 function apiUrl(path: string): string {
   return `${API_BASE}${path}`;
 }

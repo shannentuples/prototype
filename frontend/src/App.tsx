@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "react";
 
-import { askClaude, checkHealth, extractPdf } from "./api";
+import { askClaude, checkHealth, extractPdf, getApiBaseLabel } from "./api";
 import "./App.css";
 
 type Results = {
@@ -97,11 +97,8 @@ function App() {
             : backendOk
               ? "reachable"
               : "unreachable (start /backend)"}
-          {hasKey === null
-            ? ""
-            : hasKey
-              ? " · Anthropic key loaded"
-              : " · Anthropic key missing"}
+          {" · API: "}
+          {getApiBaseLabel()}
         </p>
       </header>
 
