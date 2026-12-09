@@ -4,8 +4,11 @@
  * Interview talking point: keep file parsing on the server so the browser
  * never needs to load a heavy PDF library, and so you can later add virus
  * scanning / size limits in one place.
+ *
+ * We use pdf-parse v1 (pdf.js-based, Node-friendly) rather than the v2 API,
+ * which pulls in browser DOM globals that break on older Node runtimes.
  */
-import { PDFParse } from "pdf-parse";
+import pdf from "pdf-parse";
 
 /**
  * Extract plain text from a PDF buffer (e.g. from multer memoryStorage).
@@ -14,22 +17,9 @@ export async function extractTextFromPdf(buffer: Buffer): Promise<{
   text: string;
   numpages: number;
 }> {
-  // pdf-parse v2: construct a parser with the raw bytes, then getText().
-  const parser = new PDFParse({ data: buffer });
-
-  try {
-    const result = await parser.getText();
-    const text = (result.text ?? "").trim();
-    const numpages =
-      typeof result.total === "number"
-        ? result.total
-        : Array.isArray(result.pages)
-          ? result.pages.length
-          : 0;
-
-    return { text, numpages };
-  } finally {
-    // Free worker / parser resources when the library exposes destroy().
-    await parser.destroy?.();
-  }
+  const result = await pdf(buffer);
+  return {
+    text: (result.text ?? "").trim(),
+    numpages: result.numpages ?? 0,
+  };
 }

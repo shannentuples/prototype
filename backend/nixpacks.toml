@@ -1,0 +1,3 @@
+# Railway/Nixpacks: pdf tooling needs Node 20+ (DOMMatrix / getBuiltinModule).
+[variables]
+NIXPACKS_NODE_VERSION = "22"

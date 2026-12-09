@@ -6,8 +6,6 @@
 import { Router } from "express";
 import multer from "multer";
 
-import { extractTextFromPdf } from "../services/pdf.js";
-
 export const extractRouter = Router();
 
 // Keep the file in memory — fine for interview-sized PDFs.
@@ -47,6 +45,8 @@ extractRouter.post("/", (req, res) => {
         return;
       }
 
+      // Lazy-load so a PDF library issue cannot crash the whole server on boot.
+      const { extractTextFromPdf } = await import("../services/pdf.js");
       const { text, numpages } = await extractTextFromPdf(req.file.buffer);
 
       res.json({
