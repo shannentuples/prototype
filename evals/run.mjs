@@ -15,6 +15,14 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const API_BASE = (process.env.API_BASE_URL || "http://localhost:4000").replace(/\/$/, "");
+const API_TOKEN = (process.env.INTERVIEW_API_TOKEN || "").trim();
+
+function apiHeaders(json = false) {
+  const headers = {};
+  if (json) headers["Content-Type"] = "application/json";
+  if (API_TOKEN) headers.Authorization = `Bearer ${API_TOKEN}`;
+  return headers;
+}
 
 const cases = JSON.parse(
   await readFile(path.join(__dirname, "cases.json"), "utf8"),
@@ -66,7 +74,7 @@ for (const testCase of cases) {
     if (testCase.type === "ask") {
       const response = await fetch(`${API_BASE}/api/ask`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: apiHeaders(true),
         body: JSON.stringify({ prompt: testCase.prompt }),
       });
       const data = await response.json();
@@ -97,6 +105,7 @@ for (const testCase of cases) {
 
       const response = await fetch(`${API_BASE}/api/extract-pdf`, {
         method: "POST",
+        headers: apiHeaders(false),
         body: form,
       });
       const data = await response.json();

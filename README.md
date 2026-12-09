@@ -56,9 +56,11 @@ Cases live in `evals/cases.json`. Claude-dependent cases are skipped if the key 
 ## Permissions / data access
 
 - **Anthropic API key** — server-only (`ANTHROPIC_API_KEY`). Never prefix with `VITE_`.
-- **Uploaded PDFs** — processed in memory on the backend for this starter; nothing is written to disk or a database yet.
-- **CORS** — backend `CLIENT_ORIGIN` allowlist (localhost + your Vercel URL).
-- **Frontend config** — `VITE_API_BASE_URL` is public by design (Railway URL only).
+- **Uploaded PDFs** — processed in memory on the backend for this starter; nothing is written to disk or a database yet. The UI discloses that prompts/PDFs go to your configured backend (and may reach Anthropic).
+- **CORS** — backend `CLIENT_ORIGIN` allowlist (localhost + your published app origin).
+- **Access token** — set `INTERVIEW_API_TOKEN` on Railway; enter the same value in the UI. Required on Railway so Ask/Extract are not open to the internet.
+- **Rate limits** — per-IP limits on Ask and PDF extract.
+- **Frontend config** — published builds do not hardcode a backend URL; paste it in the UI (session storage). Locally the Vite proxy works with an empty base URL.
 
 _(Add any third-party systems the interview prompt requires.)_
 
@@ -66,7 +68,7 @@ _(Add any third-party systems the interview prompt requires.)_
 
 - **Simple Express monolith vs. serverless functions** — one long-lived Node service on Railway is easier to reason about for PDF + Claude during an interview.
 - **In-memory PDF parse vs. object storage** — fine for demos; not durable or multi-instance safe.
-- **No auth** — fastest path for a prototype; not acceptable if real user documents are involved.
+- **Shared demo token vs. full user auth** — enough to keep a public UI from freely burning Claude spend; not multi-tenant isolation.
 - **Single-page UI** — easy to explain; split into routes/components once the product shape is clear.
 
 ## What I'd do next
@@ -77,7 +79,7 @@ _(Rewrite for the real prompt. Starter ideas:)_
 - Chunk long PDF text before sending to Claude; add citations back to page numbers.
 - Persist runs + eval results so you can show improvement over the session.
 - Stream Claude tokens to the UI for a snappier demo.
-- Add rate limiting and stricter upload validation before sharing a public URL.
+- Replace the shared demo token with per-user auth if real documents are involved.
 
 ## How to run locally
 
@@ -141,7 +143,8 @@ git push -u origin main
    (There is also a root `railway.toml` fallback if the service is pointed at the monorepo root.)
 4. Variables → add:
    - `ANTHROPIC_API_KEY` = your key
-   - `CLIENT_ORIGIN` = `http://localhost:5173` for now (you will add the Vercel URL next)
+   - `INTERVIEW_API_TOKEN` = a long random string (required on Railway; paste the same value into the UI)
+   - `CLIENT_ORIGIN` = include `https://prototype.apps.grok.bot` and localhost while testing
    - `ANTHROPIC_MODEL` (optional)
 5. Generate a public domain (Railway → Settings → Networking → Generate Domain).
 6. Copy the HTTPS URL, e.g. `https://backend-production-xxxx.up.railway.app`.
@@ -157,22 +160,16 @@ You should see `{"ok":true,...}`.
 
 1. Go to [Vercel](https://vercel.com) → **Add New Project** → import the same GitHub repo.
 2. Vercel should read root `vercel.json` (builds `frontend/`, publishes `frontend/dist`).
-3. Environment Variables → Production:
-   - `VITE_API_BASE_URL` = `https://YOUR-RAILWAY-URL` (no trailing slash)
-4. Deploy.
-5. Copy the Vercel URL, e.g. `https://your-app.vercel.app`.
+3. Deploy (optional `VITE_API_BASE_URL` — or paste the Railway URL in the UI instead).
+4. Copy the Vercel URL, e.g. `https://your-app.vercel.app`.
 
-### D. Connect CORS both ways
+### D. Connect CORS + token
 
-1. Back in Railway → Variables → update:
-
-```text
-CLIENT_ORIGIN=http://localhost:5173,http://127.0.0.1:5173,https://your-app.vercel.app
-```
-
-2. Redeploy the Railway service (or wait for the restart after env change).
-3. Open the Vercel URL → upload a PDF → send a prompt → confirm Results fill in.
-4. If the browser blocks the request, check DevTools → Network: usually a missing/incorrect `CLIENT_ORIGIN` or a trailing slash on `VITE_API_BASE_URL`.
+1. Railway → Variables → set `CLIENT_ORIGIN` to every browser origin you use (localhost + Cursor/Vercel URL).
+2. Redeploy Railway after env changes.
+3. Open the app → **API settings** → paste Railway URL + `INTERVIEW_API_TOKEN` → Save.
+4. Upload a PDF → send a prompt → confirm Results fill in.
+5. If the browser blocks the request, check DevTools → Network (CORS / 401 token mismatch).
 
 ### E. Optional: git-based Railway deploys
 

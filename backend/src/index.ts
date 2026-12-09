@@ -8,10 +8,18 @@ import "dotenv/config";
 import cors from "cors";
 import express from "express";
 
+import {
+  askRateLimit,
+  extractRateLimit,
+  requireApiToken,
+} from "./middleware/protect.js";
 import { askRouter } from "./routes/ask.js";
 import { extractRouter } from "./routes/extract.js";
 
 const app = express();
+
+// Railway (and most hosts) sit behind a proxy — needed for accurate rate-limit IPs.
+app.set("trust proxy", 1);
 
 // Railway injects PORT. Locally we default to 4000.
 const port = Number(process.env.PORT ?? 4000);
@@ -67,8 +75,9 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-app.use("/api/ask", askRouter);
-app.use("/api/extract-pdf", extractRouter);
+// Paid + upload routes: token (when configured / on Railway) + per-IP rate limits.
+app.use("/api/ask", requireApiToken, askRateLimit, askRouter);
+app.use("/api/extract-pdf", requireApiToken, extractRateLimit, extractRouter);
 
 // Bind 0.0.0.0 so Railway's proxy can reach the process (not just localhost).
 // The public domain's "target port" in Railway must match this same PORT value.
