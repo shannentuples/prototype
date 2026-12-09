@@ -67,7 +67,8 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/ask", askRouter);
 app.use("/api/extract-pdf", extractRouter);
 
-app.listen(port, () => {
-  console.log(`Backend listening on http://localhost:${port}`);
+// Bind 0.0.0.0 so Railway's proxy can reach the process (not just localhost).
+app.listen(port, "0.0.0.0", () => {
+  console.log(`Backend listening on 0.0.0.0:${port}`);
   console.log(`CORS allowing: ${clientOrigins.join(", ")}`);
 });
