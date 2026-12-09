@@ -8,7 +8,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 // Default model — override with ANTHROPIC_MODEL in .env if needed.
 export const CLAUDE_MODEL =
-  process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-5";
+  process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-5-5";
 
 export function getAnthropicClient(): Anthropic {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
