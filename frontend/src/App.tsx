@@ -67,6 +67,16 @@ function App() {
     setBusy("ask");
     try {
       const context = await ensurePdfContext(file);
+      if (file && context && !context.text.trim()) {
+        setError(
+          `No text could be read from ${context.filename}. If this resume is a scanned image, export a text-based PDF and try again.`,
+        );
+        return;
+      }
+      if (file && !context?.text.trim()) {
+        setError("Could not load PDF text to use as context.");
+        return;
+      }
       const data = await askClaude(prompt, {
         context: context?.text || undefined,
         filename: context?.filename || undefined,

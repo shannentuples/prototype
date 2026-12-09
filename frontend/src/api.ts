@@ -42,18 +42,59 @@ export type AskOptions = {
   filename?: string;
 };
 
+/**
+ * Fold document text into the prompt string.
+ * Railway may still be on an older /api/ask that only reads `prompt`
+ * (and ignores a separate `context` field) — embedding keeps demos working.
+ */
+function buildAskPrompt(
+  prompt: string,
+  context?: string,
+  filename?: string,
+): string {
+  const doc = context?.trim() || "";
+  if (!doc) return prompt;
+
+  // Soft ceiling so we stay under the backend's prompt length guard.
+  const maxContext = 18_000;
+  const truncated = doc.length > maxContext;
+  const body = truncated ? doc.slice(0, maxContext) : doc;
+
+  return [
+    "Use the following document as primary context when answering.",
+    `Document name: ${filename || "document"}`,
+    truncated
+      ? `(Document text was truncated to ${maxContext.toLocaleString()} characters.)`
+      : "",
+    "",
+    "--- BEGIN DOCUMENT ---",
+    body,
+    "--- END DOCUMENT ---",
+    "",
+    "Question:",
+    prompt,
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
 export async function askClaude(
   prompt: string,
   options: AskOptions = {},
 ): Promise<AskResponse> {
+  const fullPrompt = buildAskPrompt(
+    prompt,
+    options.context,
+    options.filename,
+  );
+
   const response = await fetch(apiUrl("/api/ask"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      prompt,
-      context: options.context || undefined,
-      filename: options.filename || undefined,
-    }),
+    // Send one combined prompt so older Railway deploys (prompt-only) still
+    // see the PDF text. Avoid a separate `context` field here — a newer
+    // backend would otherwise wrap the document twice.
+    body: JSON.stringify({ prompt: fullPrompt }),
   });
 
   const data = (await response.json()) as AskResponse & { error?: string };
