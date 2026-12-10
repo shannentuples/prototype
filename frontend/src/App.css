@@ -134,6 +134,7 @@ textarea {
   text-align: left;
   border: 1px solid transparent;
   background: transparent;
+  color: var(--ink);
   border-radius: 12px;
   padding: 0.7rem 0.75rem;
   display: grid;
@@ -145,11 +146,13 @@ textarea {
 .page-link.active {
   background: var(--panel);
   border-color: var(--line);
+  color: var(--ink);
 }
 
 .page-title {
   font-weight: 600;
   line-height: 1.25;
+  color: inherit;
 }
 
 .main {
