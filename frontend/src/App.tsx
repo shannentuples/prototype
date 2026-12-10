@@ -1,6 +1,6 @@
 /**
  * Pagewell — Review & Approvals V1 UI.
- * Intentionally one main screen + side panels so you can navigate it live.
+ * Docs-style layout: page list · document · sticky review sidebar.
  */
 import { useEffect, useMemo, useState } from "react";
 import Markdown from "react-markdown";
@@ -32,6 +32,9 @@ import type {
 import "./App.css";
 
 const USER_KEY = "pagewell_user_id";
+const GUIDE_KEY = "pagewell_demo_guide_dismissed";
+
+type DocTab = "comments" | "history" | "versions" | "slack";
 
 function App() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -50,6 +53,10 @@ function App() {
   const [ready, setReady] = useState(false);
   const [editDraft, setEditDraft] = useState("");
   const [editing, setEditing] = useState(false);
+  const [docTab, setDocTab] = useState<DocTab>("comments");
+  const [guideOpen, setGuideOpen] = useState(
+    () => sessionStorage.getItem(GUIDE_KEY) !== "1",
+  );
 
   // Request-review form state
   const [selectedReviewers, setSelectedReviewers] = useState<string[]>([]);
@@ -61,6 +68,18 @@ function App() {
     () => users.find((u) => u.id === userId) ?? null,
     [users, userId],
   );
+
+  const reviewProgress = useMemo(() => {
+    if (!detail?.review) return null;
+    const reviewers = Object.values(detail.review.reviewers);
+    const approved = reviewers.filter((r) => r.status === "approved").length;
+    const needed =
+      detail.review.rule.type === "all"
+        ? detail.review.reviewerIds.length
+        : detail.review.rule.n;
+    const pct = needed > 0 ? Math.min(100, Math.round((approved / needed) * 100)) : 0;
+    return { approved, needed, pct };
+  }, [detail?.review]);
 
   async function loadWorkspace() {
     const data = await fetchWorkspace();
@@ -226,6 +245,11 @@ function App() {
     }
   }
 
+  function dismissGuide() {
+    sessionStorage.setItem(GUIDE_KEY, "1");
+    setGuideOpen(false);
+  }
+
   if (!ready) {
     return (
       <div className="shell unlock-shell">
@@ -277,8 +301,25 @@ function App() {
         </label>
       </header>
 
+      {guideOpen ? (
+        <div className="demo-guide" role="note">
+          <div>
+            <strong>Demo guide</strong>
+            <ol>
+              <li>As Maya, generate the digest.</li>
+              <li>Switch to Casey to see permission filtering.</li>
+              <li>As Sam, approve this version.</li>
+              <li>As Maya, edit the page and watch the approval reset.</li>
+            </ol>
+          </div>
+          <button type="button" className="linkish" onClick={dismissGuide}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
       <div className="layout">
-        <aside className="sidebar">
+        <aside className="sidebar pages-sidebar">
           <div className="sidebar-head">
             <h2>Pages</h2>
             {viewer?.role === "admin" ? (
@@ -298,7 +339,7 @@ function App() {
                   onClick={() => setPageId(page.id)}
                 >
                   <span className="page-title">{page.title}</span>
-                  <span className={`status pill status-${page.status}`}>
+                  <span className={`status badge status-${page.status}`}>
                     {page.status.replace("_", " ")}
                   </span>
                 </button>
@@ -314,28 +355,19 @@ function App() {
 
         <main className="main">
           {error ? <p className="error">{error}</p> : null}
-          {busy ? <p className="meta">Working: {busy}…</p> : null}
+          {busy ? <p className="meta status-line">Working: {busy}…</p> : null}
 
           {!detail ? (
             <p className="meta">Select a page to begin.</p>
           ) : (
             <>
-              {detail.page.changedSinceApproval ? (
-                <div className="banner warn" role="status">
-                  Changed since approval — prior approval applied to an older
-                  version. Request a new review for this draft.
-                </div>
-              ) : null}
-
               <section className="doc-header">
                 <div>
                   <h1>{detail.page.title}</h1>
                   <p className="meta">
-                    Status (system-set):{" "}
-                    <strong>{detail.page.status.replace("_", " ")}</strong>
                     {detail.currentVersion
-                      ? ` · v${detail.currentVersion.versionNumber}`
-                      : ""}
+                      ? `v${detail.currentVersion.versionNumber}`
+                      : "No version"}
                     {detail.approvedVersion
                       ? ` · last approved v${detail.approvedVersion.versionNumber}`
                       : ""}
@@ -344,6 +376,7 @@ function App() {
                 {detail.permissions.canEdit ? (
                   <button
                     type="button"
+                    className="secondary"
                     onClick={() => setEditing((value) => !value)}
                   >
                     {editing ? "Cancel edit" : "Edit page"}
@@ -352,7 +385,7 @@ function App() {
               </section>
 
               {editing ? (
-                <form className="panel" onSubmit={onSaveEdit}>
+                <form className="panel edit-panel" onSubmit={onSaveEdit}>
                   <h2>Edit (creates a new version)</h2>
                   <textarea
                     value={editDraft}
@@ -371,188 +404,326 @@ function App() {
                 </article>
               )}
 
-              <div className="columns">
-                <section className="panel">
-                  <h2>Reviewer tracker</h2>
-                  {!detail.review ? (
-                    <p className="meta">No active review on this page.</p>
-                  ) : (
+              <section className="doc-tabs panel">
+                <div className="tab-bar" role="tablist" aria-label="Page details">
+                  {(
+                    [
+                      ["comments", "Comments"],
+                      ["history", "Approval history"],
+                      ["versions", "Version history"],
+                      ["slack", "Slack reminders"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={docTab === id}
+                      className={
+                        docTab === id ? "tab-btn active" : "tab-btn"
+                      }
+                      onClick={() => setDocTab(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="tab-panel" role="tabpanel">
+                  {docTab === "comments" ? (
                     <>
                       <p className="meta">
-                        Rule:{" "}
-                        {detail.review.rule.type === "all"
-                          ? "All must approve"
-                          : `${detail.review.rule.n} of ${detail.review.reviewerIds.length}`}
-                        {" · "}
-                        Due {detail.review.dueDate.slice(0, 10)}
+                        Showing {detail.comments.length} of{" "}
+                        {detail.commentTotalOnPage} (permissions filtered on
+                        the server)
                       </p>
-                      <ul className="tracker">
-                        {detail.review.reviewerIds.map((id) => {
-                          const user = users.find((u) => u.id === id);
-                          const row = detail.review?.reviewers[id];
+                      <ul className="comments">
+                        {detail.comments.map((comment) => {
+                          const author = users.find(
+                            (u) => u.id === comment.authorId,
+                          );
                           return (
-                            <li key={id}>
-                              <div>
-                                <strong>{user?.name ?? id}</strong>
-                                <span className="meta">
-                                  {" "}
-                                  {user?.group ? `· ${user.group}` : ""}
-                                </span>
-                              </div>
-                              <span
-                                className={`pill status-${row?.status ?? "pending"}`}
-                              >
-                                {(row?.status ?? "pending").replace("_", " ")}
-                              </span>
-                              {row?.note ? (
-                                <p className="note">{row.note}</p>
-                              ) : null}
+                            <li key={comment.id} id={comment.id}>
+                              <p className="meta">
+                                <code>{comment.id}</code> · {author?.name} ·{" "}
+                                {comment.audience}
+                                {comment.resolved ? " · resolved" : ""}
+                              </p>
+                              <p>{comment.body}</p>
                             </li>
                           );
                         })}
                       </ul>
-                      <p className="meta">
-                        Progress:{" "}
-                        {
-                          Object.values(detail.review.reviewers).filter(
-                            (r) => r.status === "approved",
-                          ).length
-                        }{" "}
-                        approved
-                      </p>
-                      {detail.permissions.canReview ? (
-                        <div className="row-actions">
-                          <button
-                            type="button"
-                            onClick={() => onDecide("approved")}
-                            disabled={busy !== null}
-                          >
-                            Approve this version
-                          </button>
-                          <button
-                            type="button"
-                            className="secondary"
-                            onClick={() => onDecide("changes_requested")}
-                            disabled={busy !== null}
-                          >
-                            Request changes
-                          </button>
+                    </>
+                  ) : null}
+
+                  {docTab === "history" ? (
+                    <>
+                      <ul className="audit">
+                        {audit.map((event) => (
+                          <li key={event.id}>
+                            <p className="meta">
+                              {event.at.slice(0, 16).replace("T", " ")} ·{" "}
+                              {event.type}
+                            </p>
+                            <p>{event.detail}</p>
+                          </li>
+                        ))}
+                      </ul>
+                      {adminAudit ? (
+                        <div className="admin-audit-block">
+                          <h3>Admin audit (all pages)</h3>
+                          <ul className="audit">
+                            {adminAudit.map((event) => (
+                              <li key={event.id}>
+                                <p className="meta">
+                                  {event.at.slice(0, 16).replace("T", " ")} ·{" "}
+                                  {event.pageId ?? "—"} · {event.type}
+                                </p>
+                                <p>{event.detail}</p>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       ) : null}
                     </>
-                  )}
-                </section>
+                  ) : null}
 
-                <section className="panel">
-                  <h2>Request review</h2>
-                  {detail.permissions.canRequestReview ? (
-                    <form onSubmit={onRequestReview} className="stack">
-                      <fieldset>
-                        <legend>Required reviewers</legend>
-                        {reviewers.map((user) => (
-                          <label key={user.id} className="check">
-                            <input
-                              type="checkbox"
-                              checked={selectedReviewers.includes(user.id)}
-                              onChange={(event) => {
-                                setSelectedReviewers((prev) =>
-                                  event.target.checked
-                                    ? [...prev, user.id]
-                                    : prev.filter((id) => id !== user.id),
-                                );
-                              }}
-                            />
-                            {user.name} ({user.group})
-                          </label>
-                        ))}
-                      </fieldset>
-                      <label className="field">
-                        Due date
-                        <input
-                          type="date"
-                          value={dueDate}
-                          onChange={(event) => setDueDate(event.target.value)}
-                          required
-                        />
-                      </label>
-                      <label className="field">
-                        Approval rule
-                        <select
-                          value={ruleType}
-                          onChange={(event) =>
-                            setRuleType(event.target.value as "all" | "n_of_m")
-                          }
-                        >
-                          <option value="all">All must approve</option>
-                          <option value="n_of_m">N of M</option>
-                        </select>
-                      </label>
-                      {ruleType === "n_of_m" ? (
-                        <label className="field">
-                          N
-                          <input
-                            type="number"
-                            min={1}
-                            max={Math.max(selectedReviewers.length, 1)}
-                            value={ruleN}
-                            onChange={(event) =>
-                              setRuleN(Number(event.target.value))
-                            }
-                          />
-                        </label>
-                      ) : null}
-                      <button
-                        type="submit"
-                        disabled={
-                          busy !== null || selectedReviewers.length === 0
-                        }
-                      >
-                        Send review request
-                      </button>
-                    </form>
-                  ) : (
-                    <p className="meta">
-                      Only authors and admins can request review.
-                    </p>
-                  )}
-                </section>
-              </div>
+                  {docTab === "versions" ? (
+                    <ul className="versions">
+                      {detail.versions.map((version) => (
+                        <li key={version.id}>
+                          <strong>v{version.versionNumber}</strong>
+                          {version.pinnedLabel ? (
+                            <span className="badge"> {version.pinnedLabel}</span>
+                          ) : null}
+                          <span className="meta">
+                            {" "}
+                            · {version.createdAt.slice(0, 10)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
 
-              <section className="panel">
-                <div className="row-between">
-                  <h2>Comments visible to you</h2>
-                  <p className="meta">
-                    Showing {detail.comments.length} of{" "}
-                    {detail.commentTotalOnPage} (permissions filtered on the
-                    server)
-                  </p>
+                  {docTab === "slack" ? (
+                    <>
+                      <p className="meta">
+                        Pending and overdue reviewers get a Slack nudge on the
+                        due date.
+                      </p>
+                      {detail.slackReminders.length === 0 ? (
+                        <p className="meta">No pending/overdue reviewers.</p>
+                      ) : (
+                        <ul className="slack">
+                          {detail.slackReminders.map((msg, index) => (
+                            <li key={`${msg.toUserId}-${index}`}>
+                              <p className="meta">
+                                {msg.channel} · {msg.severity}
+                              </p>
+                              <p>{msg.text}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  ) : null}
                 </div>
-                <ul className="comments">
-                  {detail.comments.map((comment) => {
-                    const author = users.find((u) => u.id === comment.authorId);
-                    return (
-                      <li key={comment.id} id={comment.id}>
-                        <p className="meta">
-                          <code>{comment.id}</code> · {author?.name} ·{" "}
-                          {comment.audience}
-                          {comment.resolved ? " · resolved" : ""}
-                        </p>
-                        <p>{comment.body}</p>
-                      </li>
-                    );
-                  })}
-                </ul>
               </section>
 
-              <section className="panel">
+              <p className="disclaimer data-note">
+                Workspace pages, comments, and audit history load from the
+                Pagewell API. Feedback digests send visible comment text to
+                Claude to summarize.
+              </p>
+            </>
+          )}
+        </main>
+
+        <aside className="sidebar review-sidebar">
+          {!detail ? (
+            <p className="meta">Open a page to review.</p>
+          ) : (
+            <>
+              <div className="review-status-block">
+                <h2>Review</h2>
+                <span className={`status badge status-${detail.page.status}`}>
+                  {detail.page.status.replace("_", " ")}
+                </span>
+              </div>
+
+              {detail.page.changedSinceApproval ? (
+                <div className="banner warn" role="status">
+                  Changed since approval — prior approval applied to an older
+                  version. Request a new review for this draft.
+                </div>
+              ) : null}
+
+              <section className="review-section">
+                <h3>Reviewer tracker</h3>
+                {!detail.review ? (
+                  <p className="meta">No active review on this page.</p>
+                ) : (
+                  <>
+                    <p className="meta">
+                      Rule:{" "}
+                      {detail.review.rule.type === "all"
+                        ? "All must approve"
+                        : `${detail.review.rule.n} of ${detail.review.reviewerIds.length}`}
+                      {" · "}
+                      Due {detail.review.dueDate.slice(0, 10)}
+                    </p>
+                    {reviewProgress ? (
+                      <div className="progress-block">
+                        <div
+                          className="progress-bar"
+                          role="progressbar"
+                          aria-valuenow={reviewProgress.pct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label="Review approval progress"
+                        >
+                          <span
+                            className="progress-fill"
+                            style={{ width: `${reviewProgress.pct}%` }}
+                          />
+                        </div>
+                        <p className="meta">
+                          {reviewProgress.approved} of {reviewProgress.needed}{" "}
+                          approvals ({reviewProgress.pct}%)
+                        </p>
+                      </div>
+                    ) : null}
+                    <ul className="tracker">
+                      {detail.review.reviewerIds.map((id) => {
+                        const user = users.find((u) => u.id === id);
+                        const row = detail.review?.reviewers[id];
+                        return (
+                          <li key={id}>
+                            <div>
+                              <strong>{user?.name ?? id}</strong>
+                              <span className="meta">
+                                {" "}
+                                {user?.group ? `· ${user.group}` : ""}
+                              </span>
+                            </div>
+                            <span
+                              className={`badge status-${row?.status ?? "pending"}`}
+                            >
+                              {(row?.status ?? "pending").replace("_", " ")}
+                            </span>
+                            {row?.note ? (
+                              <p className="note">{row.note}</p>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                )}
+
+                {detail.permissions.canReview ? (
+                  <div className="row-actions decide-actions">
+                    <button
+                      type="button"
+                      onClick={() => void onDecide("approved")}
+                      disabled={busy !== null}
+                    >
+                      Approve this version
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => void onDecide("changes_requested")}
+                      disabled={busy !== null}
+                    >
+                      Request changes
+                    </button>
+                  </div>
+                ) : null}
+              </section>
+
+              <section className="review-section">
+                <h3>Request review</h3>
+                {detail.permissions.canRequestReview ? (
+                  <form onSubmit={onRequestReview} className="stack">
+                    <fieldset>
+                      <legend>Required reviewers</legend>
+                      {reviewers.map((user) => (
+                        <label key={user.id} className="check">
+                          <input
+                            type="checkbox"
+                            checked={selectedReviewers.includes(user.id)}
+                            onChange={(event) => {
+                              setSelectedReviewers((prev) =>
+                                event.target.checked
+                                  ? [...prev, user.id]
+                                  : prev.filter((id) => id !== user.id),
+                              );
+                            }}
+                          />
+                          {user.name} ({user.group})
+                        </label>
+                      ))}
+                    </fieldset>
+                    <label className="field">
+                      Due date
+                      <input
+                        type="date"
+                        value={dueDate}
+                        onChange={(event) => setDueDate(event.target.value)}
+                        required
+                      />
+                    </label>
+                    <label className="field">
+                      Approval rule
+                      <select
+                        value={ruleType}
+                        onChange={(event) =>
+                          setRuleType(event.target.value as "all" | "n_of_m")
+                        }
+                      >
+                        <option value="all">All must approve</option>
+                        <option value="n_of_m">N of M</option>
+                      </select>
+                    </label>
+                    {ruleType === "n_of_m" ? (
+                      <label className="field">
+                        N
+                        <input
+                          type="number"
+                          min={1}
+                          max={Math.max(selectedReviewers.length, 1)}
+                          value={ruleN}
+                          onChange={(event) =>
+                            setRuleN(Number(event.target.value))
+                          }
+                        />
+                      </label>
+                    ) : null}
+                    <button
+                      type="submit"
+                      disabled={busy !== null || selectedReviewers.length === 0}
+                    >
+                      Send review request
+                    </button>
+                  </form>
+                ) : (
+                  <p className="meta">
+                    Only authors and admins can request review.
+                  </p>
+                )}
+              </section>
+
+              <section className="review-section digest-section">
                 <div className="row-between">
-                  <h2>AI feedback digest</h2>
+                  <h3>AI feedback digest</h3>
                   <button
                     type="button"
                     onClick={() => void onDigest()}
                     disabled={busy !== null}
                   >
-                    Generate digest
+                    Generate
                   </button>
                 </div>
                 <p className="meta">
@@ -570,7 +741,7 @@ function App() {
                     <ul className="digest-list">
                       {digest.digest.items.map((item, index) => (
                         <li key={`${item.kind}-${index}`}>
-                          <span className={`pill kind-${item.kind}`}>
+                          <span className={`badge kind-${item.kind}`}>
                             {item.kind.replace("_", " ")}
                           </span>
                           <p>{item.summary}</p>
@@ -591,109 +762,36 @@ function App() {
                       <button
                         type="button"
                         className="secondary"
-                        onClick={() => pageId && rateDigest(pageId, "up")}
+                        onClick={() => pageId && void rateDigest(pageId, "up")}
                       >
                         Helpful
                       </button>
                       <button
                         type="button"
                         className="secondary"
-                        onClick={() => pageId && rateDigest(pageId, "down")}
+                        onClick={() =>
+                          pageId && void rateDigest(pageId, "down")
+                        }
                       >
                         Not helpful
                       </button>
                     </div>
                   </>
+                ) : userId !== "u_casey" ? (
+                  <p className="meta">
+                    No digest yet. Switch to Casey (view-only) to see
+                    permission filtering on comments.
+                  </p>
                 ) : (
                   <p className="meta">
-                    No digest yet. Switch to a view-only account like Casey to
-                    see permission filtering on comments.
+                    No digest yet. Generate one to see which comments are
+                    visible to you.
                   </p>
                 )}
               </section>
-
-              <div className="columns">
-                <section className="panel">
-                  <h2>Slack reminders</h2>
-                  <p className="meta">
-                    Pending and overdue reviewers get a Slack nudge on the due
-                    date.
-                  </p>
-                  {detail.slackReminders.length === 0 ? (
-                    <p className="meta">No pending/overdue reviewers.</p>
-                  ) : (
-                    <ul className="slack">
-                      {detail.slackReminders.map((msg, index) => (
-                        <li key={`${msg.toUserId}-${index}`}>
-                          <p className="meta">
-                            {msg.channel} · {msg.severity}
-                          </p>
-                          <p>{msg.text}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-
-                <section className="panel">
-                  <h2>Approval history</h2>
-                  <ul className="audit">
-                    {audit.map((event) => (
-                      <li key={event.id}>
-                        <p className="meta">
-                          {event.at.slice(0, 16).replace("T", " ")} ·{" "}
-                          {event.type}
-                        </p>
-                        <p>{event.detail}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              </div>
-
-              {adminAudit ? (
-                <section className="panel">
-                  <h2>Admin audit (all pages)</h2>
-                  <ul className="audit">
-                    {adminAudit.map((event) => (
-                      <li key={event.id}>
-                        <p className="meta">
-                          {event.at.slice(0, 16).replace("T", " ")} ·{" "}
-                          {event.pageId ?? "—"} · {event.type}
-                        </p>
-                        <p>{event.detail}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-
-              <section className="panel">
-                <h2>Version history</h2>
-                <ul className="versions">
-                  {detail.versions.map((version) => (
-                    <li key={version.id}>
-                      <strong>v{version.versionNumber}</strong>
-                      {version.pinnedLabel ? (
-                        <span className="pill"> {version.pinnedLabel}</span>
-                      ) : null}
-                      <span className="meta">
-                        {" "}
-                        · {version.createdAt.slice(0, 10)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-
-              <p className="disclaimer data-note">
-                Workspace pages, comments, and audit history load from the
-                Pagewell API. Feedback digests send visible comment text to
-                Claude to summarize.
-              </p>
             </>
           )}
-        </main>
+        </aside>
       </div>
     </div>
   );
