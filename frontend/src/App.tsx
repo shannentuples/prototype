@@ -3,6 +3,7 @@
  * Intentionally one main screen + side panels so you can navigate it live.
  */
 import { useEffect, useMemo, useState } from "react";
+import Markdown from "react-markdown";
 
 import {
   clearSession,
@@ -364,7 +365,9 @@ function App() {
                 </form>
               ) : (
                 <article className="doc-body">
-                  <pre>{detail.currentVersion?.content ?? ""}</pre>
+                  <Markdown>
+                    {detail.currentVersion?.content ?? "_No content yet._"}
+                  </Markdown>
                 </article>
               )}
 
