@@ -36,6 +36,21 @@ const GUIDE_KEY = "pagewell_demo_guide_dismissed";
 
 type DocTab = "comments" | "history" | "versions" | "slack";
 
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/** Drop a leading ATX H1 so the page title isn’t duplicated in the body. */
+function bodyMarkdown(content: string): string {
+  return content.replace(/^#\s[^\n]*\n+/, "").trim() || "_No content yet._";
+}
+
 function App() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [users, setUsers] = useState<User[]>([]);
@@ -54,9 +69,10 @@ function App() {
   const [editDraft, setEditDraft] = useState("");
   const [editing, setEditing] = useState(false);
   const [docTab, setDocTab] = useState<DocTab>("comments");
-  const [guideOpen, setGuideOpen] = useState(
+  const [guideVisible, setGuideVisible] = useState(
     () => sessionStorage.getItem(GUIDE_KEY) !== "1",
   );
+  const [guideExpanded, setGuideExpanded] = useState(false);
 
   // Request-review form state
   const [selectedReviewers, setSelectedReviewers] = useState<string[]>([]);
@@ -247,7 +263,8 @@ function App() {
 
   function dismissGuide() {
     sessionStorage.setItem(GUIDE_KEY, "1");
-    setGuideOpen(false);
+    setGuideVisible(false);
+    setGuideExpanded(false);
   }
 
   if (!ready) {
@@ -283,40 +300,55 @@ function App() {
           </p>
         </div>
 
-        <label className="user-switcher">
-          <span>Signed in as</span>
-          <select
-            value={userId}
-            onChange={(event) => {
-              void onSwitchUser(event.target.value);
-            }}
-          >
-            {users.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.name} ({user.role.replace("_", " ")})
-                {user.group ? ` · ${user.group}` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-      </header>
+        <div className="topbar-actions">
+          {guideVisible ? (
+            <div className="guide-menu">
+              <button
+                type="button"
+                className="guide-pill"
+                aria-expanded={guideExpanded}
+                onClick={() => setGuideExpanded((open) => !open)}
+              >
+                Demo guide {guideExpanded ? "▴" : "▾"}
+              </button>
+              {guideExpanded ? (
+                <div className="guide-popover" role="note">
+                  <ol>
+                    <li>As Maya, generate the digest.</li>
+                    <li>Switch to Casey to see permission filtering.</li>
+                    <li>As Sam, approve this version.</li>
+                    <li>As Maya, edit the page and watch the approval reset.</li>
+                  </ol>
+                  <button
+                    type="button"
+                    className="linkish"
+                    onClick={dismissGuide}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
-      {guideOpen ? (
-        <div className="demo-guide" role="note">
-          <div>
-            <strong>Demo guide</strong>
-            <ol>
-              <li>As Maya, generate the digest.</li>
-              <li>Switch to Casey to see permission filtering.</li>
-              <li>As Sam, approve this version.</li>
-              <li>As Maya, edit the page and watch the approval reset.</li>
-            </ol>
-          </div>
-          <button type="button" className="linkish" onClick={dismissGuide}>
-            Dismiss
-          </button>
+          <label className="user-switcher">
+            <span>Signed in as</span>
+            <select
+              value={userId}
+              onChange={(event) => {
+                void onSwitchUser(event.target.value);
+              }}
+            >
+              {users.map((user) => (
+                <option key={user.id} value={user.id}>
+                  {user.name} ({user.role.replace("_", " ")})
+                  {user.group ? ` · ${user.group}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-      ) : null}
+      </header>
 
       <div className="layout">
         <aside className="sidebar pages-sidebar">
@@ -399,7 +431,7 @@ function App() {
               ) : (
                 <article className="doc-body">
                   <Markdown>
-                    {detail.currentVersion?.content ?? "_No content yet._"}
+                    {bodyMarkdown(detail.currentVersion?.content ?? "")}
                   </Markdown>
                 </article>
               )}
@@ -463,8 +495,7 @@ function App() {
                         {audit.map((event) => (
                           <li key={event.id}>
                             <p className="meta">
-                              {event.at.slice(0, 16).replace("T", " ")} ·{" "}
-                              {event.type}
+                              {formatDate(event.at)} · {event.type}
                             </p>
                             <p>{event.detail}</p>
                           </li>
@@ -477,7 +508,7 @@ function App() {
                             {adminAudit.map((event) => (
                               <li key={event.id}>
                                 <p className="meta">
-                                  {event.at.slice(0, 16).replace("T", " ")} ·{" "}
+                                  {formatDate(event.at)} ·{" "}
                                   {event.pageId ?? "—"} · {event.type}
                                 </p>
                                 <p>{event.detail}</p>
@@ -499,7 +530,7 @@ function App() {
                           ) : null}
                           <span className="meta">
                             {" "}
-                            · {version.createdAt.slice(0, 10)}
+                            · {formatDate(version.createdAt)}
                           </span>
                         </li>
                       ))}
@@ -571,7 +602,7 @@ function App() {
                         ? "All must approve"
                         : `${detail.review.rule.n} of ${detail.review.reviewerIds.length}`}
                       {" · "}
-                      Due {detail.review.dueDate.slice(0, 10)}
+                      Due {formatDate(detail.review.dueDate)}
                     </p>
                     {reviewProgress ? (
                       <div className="progress-block">
