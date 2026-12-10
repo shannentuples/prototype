@@ -2,7 +2,7 @@
  * Per-IP rate limits for paid / abuse-prone paths only.
  * Persona switching is intentionally generous so the product feels snappy.
  */
-import rateLimit from "express-rate-limit";
+import rateLimit, { type AugmentedRequest } from "express-rate-limit";
 
 function formatRetryWhen(resetTime: Date | undefined): string {
   if (!resetTime) return "in about an hour";
@@ -22,7 +22,8 @@ export const digestRateLimit = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   handler(req, res, _next, options) {
-    const when = formatRetryWhen(req.rateLimit?.resetTime);
+    const resetTime = (req as AugmentedRequest).rateLimit?.resetTime;
+    const when = formatRetryWhen(resetTime);
     res.status(options.statusCode).json({
       error: `Digest limit reached for this network (30 per hour). This keeps Claude API cost under control for the shared workspace. You can try again ${when}.`,
     });
