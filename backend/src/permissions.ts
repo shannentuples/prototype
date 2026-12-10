@@ -1,55 +1,134 @@
 /**
- * Permission helpers for Pagewell.
- * Interview talking point: filter comments HERE before any Claude call.
+ * Pagewell access control.
+ * Sharing is workspace / space / page level (View, Comment, Edit, Full).
+ * Anyone who can open a page sees all of its comments — no per-comment ACLs.
  */
-import type { Comment, CommentAudience, User, UserRole } from "./types.js";
+import { getState } from "./store.js";
+import type {
+  AccessGrant,
+  Page,
+  PageAccessLevel,
+  User,
+  UserRole,
+} from "./types.js";
 
-const AUDIENCE_RANK: Record<CommentAudience, number> = {
-  everyone: 0,
-  reviewers: 1,
-  author_admin: 2,
+const LEVEL_RANK: Record<PageAccessLevel | "none", number> = {
+  none: 0,
+  view: 1,
+  comment: 2,
+  edit: 3,
+  full: 4,
 };
 
-/** Max audience rank this role may see. */
-export function maxAudienceForRole(role: UserRole): number {
-  switch (role) {
-    case "view_only":
-      return AUDIENCE_RANK.everyone;
-    case "reviewer":
-      return AUDIENCE_RANK.reviewers;
-    case "author":
-    case "admin":
-      return AUDIENCE_RANK.author_admin;
-    default:
-      return AUDIENCE_RANK.everyone;
+const SCOPE_RANK = { workspace: 1, space: 2, page: 3 } as const;
+
+function subjectMatches(grant: AccessGrant, user: User): boolean {
+  const { subject } = grant;
+  if (subject.type === "everyone") return true;
+  if (subject.type === "user") return subject.userId === user.id;
+  if (subject.type === "role") return subject.role === user.role;
+  if (subject.type === "group") return user.group === subject.group;
+  return false;
+}
+
+function grantAppliesToPage(grant: AccessGrant, page: Page): boolean {
+  if (grant.scope.type === "workspace") return true;
+  if (grant.scope.type === "space") return grant.scope.spaceId === page.spaceId;
+  return grant.scope.pageId === page.id;
+}
+
+/** Effective access for this user on this page (most specific matching grant wins). */
+export function resolvePageAccess(
+  user: User,
+  page: Page,
+  grants: AccessGrant[] = getState().access,
+): PageAccessLevel | "none" {
+  const matches = grants.filter(
+    (grant) => grantAppliesToPage(grant, page) && subjectMatches(grant, user),
+  );
+  if (matches.length === 0) return "none";
+
+  matches.sort((a, b) => {
+    const scopeDelta = SCOPE_RANK[b.scope.type] - SCOPE_RANK[a.scope.type];
+    if (scopeDelta !== 0) return scopeDelta;
+    return LEVEL_RANK[b.level] - LEVEL_RANK[a.level];
+  });
+
+  return matches[0]!.level;
+}
+
+export function canAccessPage(user: User, page: Page): boolean {
+  return resolvePageAccess(user, page) !== "none";
+}
+
+export function requirePageAccess(user: User, page: Page): PageAccessLevel {
+  const level = resolvePageAccess(user, page);
+  if (level === "none") {
+    throw Object.assign(new Error("You do not have access to this page."), {
+      status: 403,
+    });
   }
+  return level;
 }
 
-export function canSeeComment(user: User, comment: Comment): boolean {
-  return AUDIENCE_RANK[comment.audience] <= maxAudienceForRole(user.role);
+function atLeast(
+  level: PageAccessLevel | "none",
+  needed: PageAccessLevel,
+): boolean {
+  return LEVEL_RANK[level] >= LEVEL_RANK[needed];
 }
 
-export function filterCommentsForUser(user: User, comments: Comment[]): Comment[] {
-  return comments.filter((c) => canSeeComment(user, c));
+/** View-only (and anyone with View+) can read + digest. */
+export function canViewContent(
+  user: User,
+  page: Page,
+): boolean {
+  return atLeast(resolvePageAccess(user, page), "view");
 }
 
-export function canRequestReview(user: User): boolean {
-  return user.role === "author" || user.role === "admin";
+export function canRequestReview(user: User, page: Page): boolean {
+  if (user.role === "view_only") return false;
+  const level = resolvePageAccess(user, page);
+  return (
+    atLeast(level, "edit") && (user.role === "author" || user.role === "admin")
+  );
 }
 
-export function canEditPage(user: User): boolean {
-  return user.role === "author" || user.role === "admin";
+export function canEditPage(user: User, page: Page): boolean {
+  if (user.role === "view_only") return false;
+  const level = resolvePageAccess(user, page);
+  return (
+    atLeast(level, "edit") && (user.role === "author" || user.role === "admin")
+  );
 }
 
-export function canReview(user: User): boolean {
-  return user.role === "reviewer" || user.role === "admin";
+export function canReview(user: User, page: Page): boolean {
+  if (user.role === "view_only") return false;
+  const level = resolvePageAccess(user, page);
+  return (
+    atLeast(level, "view") &&
+    (user.role === "reviewer" || user.role === "admin")
+  );
 }
 
 export function canViewAdminAudit(user: User): boolean {
   return user.role === "admin";
 }
 
-export function canGenerateDigest(user: User): boolean {
-  // View-only can open digest UI, but only on comments they can see (often few).
-  return true;
+export function canGenerateDigest(user: User, page: Page): boolean {
+  return canViewContent(user, page);
 }
+
+export function pagesVisibleToUser(user: User, pages: Page[]): Page[] {
+  return pages.filter((page) => canAccessPage(user, page));
+}
+
+export function accessLabel(level: PageAccessLevel | "none"): string {
+  if (level === "none") return "No access";
+  if (level === "view") return "View";
+  if (level === "comment") return "Comment";
+  if (level === "edit") return "Edit";
+  return "Full access";
+}
+
+export type { UserRole };

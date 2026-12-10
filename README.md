@@ -16,8 +16,8 @@ Take-home style prototype on top of the interview starter: **React + Vite** fron
 | --- | --- |
 | Users, pages, versions, comments, reviews | **MOCKED** JSON seed (`backend/data/seed.json`), in-memory store |
 | Request review / approve / edit / audit | **REAL** app logic on the Express API (not a hard-coded UI fake) |
-| Permissions on comments + digest inputs | **REAL** backend filtering by role |
-| AI feedback digest | **REAL** Claude API call (`POST /api/pages/:id/digest`) |
+| Permissions | **REAL** workspace / space / page access (View → Full); no per-comment ACLs |
+| AI feedback digest | **REAL** Claude API call (`POST /api/pages/:id/digest`) after page-access check |
 | Slack reminders panel | **MOCKED** strings generated from pending/overdue reviewers |
 | Auth | **Demo sessions**: server mints a signed Bearer token per persona (user switcher); abuse control is **per-IP rate limits** |
 | Database | **None** — process memory; `POST /api/workspace/reset` (and `/api/demo/reset`) reloads seed |
@@ -35,7 +35,7 @@ Take-home style prototype on top of the interview starter: **React + Vite** fron
 7. Switch to **Jordan Blake (Legal reviewer)** → **Request changes** or **Approve this version**.
 8. Switch back to Maya → **Edit page**, change retention wording, save → review clears, banner/status update (system-set status).
 9. Open **AI feedback digest** → **Generate digest**. Confirm duplicate groups + conflicts cite comment IDs.
-10. Switch to **Casey Nguyen (view-only)** → generate digest again. Fewer comments; reviewer-only threads hidden (permissions demo).
+10. Switch to **Casey Nguyen (view-only)** — Incident Response Playbook is hidden; digests only run on pages she can open; she still sees every comment on those pages.
 11. Switch to **Alex Rivera (admin)** → see **Admin audit (all pages)**.
 12. Check **Slack reminders** on a page with pending/overdue reviewers.
 13. Optional: **Reset workspace** in the sidebar to reload the seed.
@@ -66,15 +66,15 @@ Browser (Pagewell UI on Vercel)
    ▼
 Express on Railway (/api/…)  ──► in-memory store (from seed.json)
    │
-   ├─ permissions.filterCommentsForUser()
-   └─ Claude (digest only; never auto-approves)
+   ├─ permissions.resolvePageAccess()  (workspace / space / page)
+   └─ Claude (digest only; never auto-approves; skipped on 403)
 ```
 
 ### Key backend files
 
-- `backend/data/seed.json` — Brightline dummy workspace
+- `backend/data/seed.json` — Brightline dummy workspace, spaces, ACL grants
 - `backend/src/store.ts` — mutations, status recompute, Slack mock lines
-- `backend/src/permissions.ts` — comment visibility by role
+- `backend/src/permissions.ts` — page-level access (View / Comment / Edit / Full)
 - `backend/src/services/digest.ts` — Claude prompt + JSON parse
 - `backend/src/routes/pagewell.ts` — REST API
 
@@ -90,7 +90,7 @@ Express on Railway (/api/…)  ──► in-memory store (from seed.json)
 - `POST /api/pages/:id/request-review`
 - `POST /api/pages/:id/decide` — `{ decision: "approved" | "changes_requested" }`
 - `POST /api/pages/:id/edit` — new version; restarts review
-- `POST /api/pages/:id/digest` — Claude digest on **visible** comments only
+- `POST /api/pages/:id/digest` — Claude digest for an accessible page (all comments)
 - `GET /api/admin/audit` — admin only
 - `POST /api/workspace/reset` — admin only
 
@@ -100,13 +100,23 @@ Page **status is never set by the client**; `recomputePageStatus()` owns it.
 
 ## Permissions
 
-Comment `audience`:
+Pagewell sharing is **workspace / space / page** level — not per comment:
 
-- `everyone` — all roles (including view-only)
-- `reviewers` — reviewers, author, admin
-- `author_admin` — author + admin only
+| Level | Meaning in this prototype |
+| --- | --- |
+| **View** | Open the page, read all comments, generate digest |
+| **Comment** | View + (reserved for future comment writes) |
+| **Edit** | Edit page content, request review |
+| **Full access** | Edit + admin-style control on that page |
 
-`filterCommentsForUser()` runs **before** Claude. View-only digests therefore cannot leak Legal/Security threads. Try Casey vs Maya on the same page.
+Anyone who can open a page sees **every** comment on it. Digests never filter comments by role once access is granted; if the user cannot open the page, list/detail/digest return **403** and Claude is not called.
+
+Seed highlights:
+
+- **Company Policies** space — Casey has **View** on those pages.
+- **Security** space — Incident Response Playbook; only Security (Sam), IT admin (Alex), and the page author (Sam) can open it. Casey cannot.
+
+View-only users can read + digest accessible pages, but cannot approve, request changes, or request review.
 
 ---
 

@@ -101,6 +101,7 @@ export type SessionBootstrap = {
   workspace: Workspace;
   users: User[];
   pages: PageSummary[];
+  hiddenPageCount?: number;
 };
 
 /** Start a signed session for a seed persona. */
@@ -140,6 +141,7 @@ export async function fetchWorkspace(): Promise<{
   users: User[];
   pages: PageSummary[];
   viewer: User;
+  hiddenPageCount?: number;
 }> {
   const response = await fetch(apiUrl("/api/workspace"), {
     headers: headers(),

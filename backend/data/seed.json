@@ -71,7 +71,9 @@
       "approvedVersionId": "ver_isp_2",
       "approvedAt": "2026-11-02T16:20:00.000Z",
       "changedSinceApproval": true,
-      "activeReviewId": "rev_isp_1"
+      "activeReviewId": "rev_isp_1",
+      "spaceId": "space_policies",
+      "authorId": "u_maya"
     },
     {
       "id": "page_vrp",
@@ -81,7 +83,9 @@
       "approvedVersionId": null,
       "approvedAt": null,
       "changedSinceApproval": false,
-      "activeReviewId": "rev_vrp_1"
+      "activeReviewId": "rev_vrp_1",
+      "spaceId": "space_policies",
+      "authorId": "u_maya"
     },
     {
       "id": "page_rwp",
@@ -91,7 +95,9 @@
       "approvedVersionId": null,
       "approvedAt": null,
       "changedSinceApproval": false,
-      "activeReviewId": "rev_rwp_1"
+      "activeReviewId": "rev_rwp_1",
+      "spaceId": "space_policies",
+      "authorId": "u_maya"
     },
     {
       "id": "page_irp",
@@ -101,7 +107,9 @@
       "approvedVersionId": null,
       "approvedAt": null,
       "changedSinceApproval": false,
-      "activeReviewId": null
+      "activeReviewId": null,
+      "spaceId": "space_security",
+      "authorId": "u_sam"
     }
   ],
   "versions": [
@@ -187,7 +195,6 @@
       "authorId": "u_jordan",
       "body": "Legal: §3 must require a minimum 24-month retention for production logs containing customer identifiers. Anything shorter creates discovery risk.",
       "createdAt": "2026-12-02T14:10:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "retention_strict"
     },
@@ -198,7 +205,6 @@
       "authorId": "u_jordan",
       "body": "Also please state explicitly that Legal litigation holds override any scheduled deletion. Same retention concern as above.",
       "createdAt": "2026-12-02T14:18:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "retention_strict"
     },
@@ -209,7 +215,6 @@
       "authorId": "u_priya",
       "body": "Ops needs flexibility: non-sensitive telemetry should be deletable after 90 days. Hard 24-month retention on everything will blow our storage budget.",
       "createdAt": "2026-12-02T15:02:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "retention_flexible"
     },
@@ -220,7 +225,6 @@
       "authorId": "u_priya",
       "body": "Can we carve out metrics/logs without PII from the long retention window? Duplicate of my storage concern.",
       "createdAt": "2026-12-02T15:11:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "retention_flexible"
     },
@@ -231,7 +235,6 @@
       "authorId": "u_sam",
       "body": "Security agrees with Legal on customer-identifier logs, but supports Ops for pure infra metrics. Suggest a two-tier retention table.",
       "createdAt": "2026-12-02T16:40:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "retention_split"
     },
@@ -242,7 +245,6 @@
       "authorId": "u_sam",
       "body": "§6 incident reporting: '1 business hour' is unclear for weekends. Please define follow-the-sun on-call expectations.",
       "createdAt": "2026-12-02T16:55:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "incident_sla"
     },
@@ -253,7 +255,6 @@
       "authorId": "u_elena",
       "body": "HR: please add a sentence that employee monitoring (if any) will be disclosed in the employee handbook.",
       "createdAt": "2026-12-03T09:20:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "hr_disclosure"
     },
@@ -264,7 +265,6 @@
       "authorId": "u_maya",
       "body": "Author note: I'll draft a two-tier retention table after Legal/Ops align. Tracking as open.",
       "createdAt": "2026-12-03T11:05:00.000Z",
-      "audience": "author_admin",
       "resolved": false,
       "topic": "author_plan"
     },
@@ -275,7 +275,6 @@
       "authorId": "u_alex",
       "body": "Admin: SSO section looks fine. No IT blockers.",
       "createdAt": "2026-12-03T12:00:00.000Z",
-      "audience": "everyone",
       "resolved": true,
       "topic": "access_ok"
     },
@@ -286,7 +285,6 @@
       "authorId": "u_jordan",
       "body": "Conflict remains: we cannot accept a 90-day default for any log class that may contain customer PII. Ops proposal needs a hard exclusion list.",
       "createdAt": "2026-12-04T10:30:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "retention_strict"
     },
@@ -297,7 +295,6 @@
       "authorId": "u_casey",
       "body": "Public summary for the wiki homepage: policy is in active review for v3 retention updates.",
       "createdAt": "2026-12-04T13:00:00.000Z",
-      "audience": "everyone",
       "resolved": false,
       "topic": "public_note"
     },
@@ -308,7 +305,6 @@
       "authorId": "u_sam",
       "body": "Duplicate: weekend incident SLA still undefined — same as my earlier comment on §6.",
       "createdAt": "2026-12-05T08:45:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "incident_sla"
     },
@@ -319,7 +315,6 @@
       "authorId": "u_jordan",
       "body": "Legal wants Critical vendors to sign a DPA before onboarding, not after.",
       "createdAt": "2026-12-04T11:00:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "dpa_timing"
     },
@@ -330,7 +325,6 @@
       "authorId": "u_jordan",
       "body": "Please require DPA execution prior to any production data share — same point as my previous comment.",
       "createdAt": "2026-12-04T11:08:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "dpa_timing"
     },
@@ -341,7 +335,6 @@
       "authorId": "u_priya",
       "body": "Ops: 30-day offboarding attestation is tight for large SaaS vendors. Prefer 45 days.",
       "createdAt": "2026-12-04T14:22:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "offboarding_sla"
     },
@@ -352,7 +345,6 @@
       "authorId": "u_sam",
       "body": "Security: annual on-site for Critical may be replaced by continuous monitoring evidence. Don't hard-require travel.",
       "createdAt": "2026-12-04T15:10:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "onsite_vs_monitor"
     },
@@ -363,7 +355,6 @@
       "authorId": "u_elena",
       "body": "HR vendors (benefits) should be explicitly called out as High tier when they hold SSN/banking data.",
       "createdAt": "2026-12-05T09:40:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "hr_vendors"
     },
@@ -374,7 +365,6 @@
       "authorId": "u_sam",
       "body": "Conflict with Legal?: continuous monitoring vs mandatory annual on-site — we need one primary control, not both as hard requirements.",
       "createdAt": "2026-12-05T10:05:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "onsite_vs_monitor"
     },
@@ -385,7 +375,6 @@
       "authorId": "u_jordan",
       "body": "Legal still requires physical or independent audit evidence yearly for Critical. Monitoring alone is insufficient — genuine conflict with Security's proposal.",
       "createdAt": "2026-12-05T11:30:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "onsite_vs_monitor"
     },
@@ -396,7 +385,6 @@
       "authorId": "u_maya",
       "body": "Internal: schedule a Legal+Security huddle on Critical vendor evidence. Not visible to view-only.",
       "createdAt": "2026-12-05T12:00:00.000Z",
-      "audience": "author_admin",
       "resolved": false,
       "topic": "author_plan"
     },
@@ -407,7 +395,6 @@
       "authorId": "u_alex",
       "body": "IT can automate questionnaire intake in Q1 — noted for roadmap.",
       "createdAt": "2026-12-05T13:15:00.000Z",
-      "audience": "everyone",
       "resolved": true,
       "topic": "tooling"
     },
@@ -418,7 +405,6 @@
       "authorId": "u_priya",
       "body": "Again on offboarding: 30 days will slip for enterprise vendors — please revisit SLA.",
       "createdAt": "2026-12-06T09:00:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "offboarding_sla"
     },
@@ -429,7 +415,6 @@
       "authorId": "u_elena",
       "body": "HR: international remote work needs a linked tax checklist, not just Legal approval.",
       "createdAt": "2026-12-06T11:20:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "intl_remote"
     },
@@ -440,7 +425,6 @@
       "authorId": "u_jordan",
       "body": "Legal: 15 business days is too short for some jurisdictions. Prefer 20.",
       "createdAt": "2026-12-06T12:05:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "intl_notice"
     },
@@ -451,7 +435,6 @@
       "authorId": "u_priya",
       "body": "Ops wants managers to approve within their budget — don't route every remote day through HR.",
       "createdAt": "2026-12-06T13:40:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "manager_autonomy"
     },
@@ -462,7 +445,6 @@
       "authorId": "u_elena",
       "body": "Conflict: if Ops removes HR from routine approvals, we lose consistent policy application across orgs.",
       "createdAt": "2026-12-06T14:10:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "manager_autonomy"
     },
@@ -473,7 +455,6 @@
       "authorId": "u_sam",
       "body": "Security: personal devices for email-only is OK only if MDM enforces disk encryption. Please add that requirement.",
       "createdAt": "2026-12-06T15:00:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "mdm"
     },
@@ -484,7 +465,6 @@
       "authorId": "u_sam",
       "body": "Duplicate MDM point: encryption must be mandatory on BYOD email access.",
       "createdAt": "2026-12-06T15:12:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "mdm"
     },
@@ -495,7 +475,6 @@
       "authorId": "u_jordan",
       "body": "Genuine conflict with Ops: Legal still wants HR+Legal on international work; manager-only approval is insufficient for immigration exposure.",
       "createdAt": "2026-12-07T09:30:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "intl_remote"
     },
@@ -506,7 +485,6 @@
       "authorId": "u_maya",
       "body": "Author private: will propose hybrid — manager for domestic, HR+Legal for international.",
       "createdAt": "2026-12-07T10:00:00.000Z",
-      "audience": "author_admin",
       "resolved": false,
       "topic": "author_plan"
     },
@@ -517,7 +495,6 @@
       "authorId": "u_alex",
       "body": "Workspace note: MDM vendor already supports encryption attestation.",
       "createdAt": "2026-12-07T11:20:00.000Z",
-      "audience": "everyone",
       "resolved": true,
       "topic": "mdm"
     },
@@ -528,7 +505,6 @@
       "authorId": "u_priya",
       "body": "Ops still pushes for fewer central approvals on routine WFH days — unresolved vs Legal/HR.",
       "createdAt": "2026-12-07T12:45:00.000Z",
-      "audience": "reviewers",
       "resolved": false,
       "topic": "manager_autonomy"
     },
@@ -539,7 +515,6 @@
       "authorId": "u_sam",
       "body": "Draft only — please don't start formal review until Severity definitions are filled in.",
       "createdAt": "2026-12-08T17:00:00.000Z",
-      "audience": "everyone",
       "resolved": false,
       "topic": "draft"
     },
@@ -550,7 +525,6 @@
       "authorId": "u_maya",
       "body": "Compliance will add regulatory notification timelines in the next draft.",
       "createdAt": "2026-12-08T17:30:00.000Z",
-      "audience": "author_admin",
       "resolved": false,
       "topic": "draft"
     }
@@ -561,16 +535,35 @@
       "pageId": "page_isp",
       "versionId": "ver_isp_3",
       "requestedBy": "u_maya",
-      "reviewerIds": ["u_jordan", "u_sam", "u_priya", "u_elena"],
+      "reviewerIds": [
+        "u_jordan",
+        "u_sam",
+        "u_priya",
+        "u_elena"
+      ],
       "dueDate": "2026-12-08T23:59:00.000Z",
-      "rule": { "type": "all" },
+      "rule": {
+        "type": "all"
+      },
       "createdAt": "2026-12-02T13:00:00.000Z",
       "active": true,
       "reviewers": {
-        "u_jordan": { "status": "changes_requested", "updatedAt": "2026-12-04T10:35:00.000Z", "note": "Retention language still conflicts with Ops." },
-        "u_sam": { "status": "pending" },
-        "u_priya": { "status": "pending" },
-        "u_elena": { "status": "approved", "updatedAt": "2026-12-03T09:25:00.000Z", "note": "HR disclosure request is non-blocking." }
+        "u_jordan": {
+          "status": "changes_requested",
+          "updatedAt": "2026-12-04T10:35:00.000Z",
+          "note": "Retention language still conflicts with Ops."
+        },
+        "u_sam": {
+          "status": "pending"
+        },
+        "u_priya": {
+          "status": "pending"
+        },
+        "u_elena": {
+          "status": "approved",
+          "updatedAt": "2026-12-03T09:25:00.000Z",
+          "note": "HR disclosure request is non-blocking."
+        }
       }
     },
     {
@@ -578,15 +571,28 @@
       "pageId": "page_vrp",
       "versionId": "ver_vrp_2",
       "requestedBy": "u_maya",
-      "reviewerIds": ["u_jordan", "u_sam", "u_priya"],
+      "reviewerIds": [
+        "u_jordan",
+        "u_sam",
+        "u_priya"
+      ],
       "dueDate": "2026-12-12T23:59:00.000Z",
-      "rule": { "type": "n_of_m", "n": 2 },
+      "rule": {
+        "type": "n_of_m",
+        "n": 2
+      },
       "createdAt": "2026-12-04T10:00:00.000Z",
       "active": true,
       "reviewers": {
-        "u_jordan": { "status": "pending" },
-        "u_sam": { "status": "pending" },
-        "u_priya": { "status": "pending" }
+        "u_jordan": {
+          "status": "pending"
+        },
+        "u_sam": {
+          "status": "pending"
+        },
+        "u_priya": {
+          "status": "pending"
+        }
       }
     },
     {
@@ -594,16 +600,35 @@
       "pageId": "page_rwp",
       "versionId": "ver_rwp_2",
       "requestedBy": "u_maya",
-      "reviewerIds": ["u_elena", "u_jordan", "u_priya", "u_sam"],
+      "reviewerIds": [
+        "u_elena",
+        "u_jordan",
+        "u_priya",
+        "u_sam"
+      ],
       "dueDate": "2026-12-06T23:59:00.000Z",
-      "rule": { "type": "all" },
+      "rule": {
+        "type": "all"
+      },
       "createdAt": "2026-12-05T16:00:00.000Z",
       "active": true,
       "reviewers": {
-        "u_elena": { "status": "changes_requested", "updatedAt": "2026-12-06T14:15:00.000Z", "note": "Need tax checklist + keep HR on international." },
-        "u_jordan": { "status": "changes_requested", "updatedAt": "2026-12-07T09:35:00.000Z" },
-        "u_priya": { "status": "approved", "updatedAt": "2026-12-06T13:50:00.000Z" },
-        "u_sam": { "status": "pending" }
+        "u_elena": {
+          "status": "changes_requested",
+          "updatedAt": "2026-12-06T14:15:00.000Z",
+          "note": "Need tax checklist + keep HR on international."
+        },
+        "u_jordan": {
+          "status": "changes_requested",
+          "updatedAt": "2026-12-07T09:35:00.000Z"
+        },
+        "u_priya": {
+          "status": "approved",
+          "updatedAt": "2026-12-06T13:50:00.000Z"
+        },
+        "u_sam": {
+          "status": "pending"
+        }
       }
     }
   ],
@@ -615,7 +640,10 @@
       "pageId": "page_isp",
       "type": "version_approved",
       "detail": "Jordan Blake approved Information Security Policy v3 at version 2.",
-      "meta": { "versionId": "ver_isp_2", "versionNumber": 2 }
+      "meta": {
+        "versionId": "ver_isp_2",
+        "versionNumber": 2
+      }
     },
     {
       "id": "aud_002",
@@ -624,7 +652,10 @@
       "pageId": "page_isp",
       "type": "version_approved",
       "detail": "Sam Okonkwo approved Information Security Policy v3 at version 2.",
-      "meta": { "versionId": "ver_isp_2", "versionNumber": 2 }
+      "meta": {
+        "versionId": "ver_isp_2",
+        "versionNumber": 2
+      }
     },
     {
       "id": "aud_003",
@@ -633,7 +664,10 @@
       "pageId": "page_isp",
       "type": "page_edited",
       "detail": "Maya Chen published version 3 — review restarted (changed since approval).",
-      "meta": { "versionId": "ver_isp_3", "versionNumber": 3 }
+      "meta": {
+        "versionId": "ver_isp_3",
+        "versionNumber": 3
+      }
     },
     {
       "id": "aud_004",
@@ -642,7 +676,9 @@
       "pageId": "page_isp",
       "type": "review_requested",
       "detail": "Maya Chen requested review from Legal, Security, Ops, HR (all must approve).",
-      "meta": { "reviewId": "rev_isp_1" }
+      "meta": {
+        "reviewId": "rev_isp_1"
+      }
     },
     {
       "id": "aud_005",
@@ -651,7 +687,10 @@
       "pageId": "page_isp",
       "type": "reviewer_approved",
       "detail": "Elena Vos approved version 3 (HR).",
-      "meta": { "versionId": "ver_isp_3", "versionNumber": 3 }
+      "meta": {
+        "versionId": "ver_isp_3",
+        "versionNumber": 3
+      }
     },
     {
       "id": "aud_006",
@@ -660,7 +699,10 @@
       "pageId": "page_isp",
       "type": "changes_requested",
       "detail": "Jordan Blake requested changes on version 3.",
-      "meta": { "versionId": "ver_isp_3", "versionNumber": 3 }
+      "meta": {
+        "versionId": "ver_isp_3",
+        "versionNumber": 3
+      }
     },
     {
       "id": "aud_007",
@@ -669,7 +711,9 @@
       "pageId": "page_vrp",
       "type": "review_requested",
       "detail": "Maya Chen requested Vendor Risk Policy review (2 of 3).",
-      "meta": { "reviewId": "rev_vrp_1" }
+      "meta": {
+        "reviewId": "rev_vrp_1"
+      }
     },
     {
       "id": "aud_008",
@@ -678,8 +722,113 @@
       "pageId": "page_rwp",
       "type": "review_requested",
       "detail": "Maya Chen requested Remote Work Policy review (all must approve).",
-      "meta": { "reviewId": "rev_rwp_1" }
+      "meta": {
+        "reviewId": "rev_rwp_1"
+      }
     }
   ],
-  "digestFeedback": []
+  "digestFeedback": [],
+  "spaces": [
+    {
+      "id": "space_policies",
+      "name": "Company Policies"
+    },
+    {
+      "id": "space_security",
+      "name": "Security"
+    }
+  ],
+  "access": [
+    {
+      "id": "acl_ws_view_only",
+      "level": "view",
+      "scope": {
+        "type": "workspace"
+      },
+      "subject": {
+        "type": "role",
+        "role": "view_only"
+      }
+    },
+    {
+      "id": "acl_ws_reviewer",
+      "level": "comment",
+      "scope": {
+        "type": "workspace"
+      },
+      "subject": {
+        "type": "role",
+        "role": "reviewer"
+      }
+    },
+    {
+      "id": "acl_ws_author",
+      "level": "edit",
+      "scope": {
+        "type": "workspace"
+      },
+      "subject": {
+        "type": "role",
+        "role": "author"
+      }
+    },
+    {
+      "id": "acl_ws_admin",
+      "level": "full",
+      "scope": {
+        "type": "workspace"
+      },
+      "subject": {
+        "type": "role",
+        "role": "admin"
+      }
+    },
+    {
+      "id": "acl_sec_everyone_none",
+      "level": "none",
+      "scope": {
+        "type": "space",
+        "spaceId": "space_security"
+      },
+      "subject": {
+        "type": "everyone"
+      }
+    },
+    {
+      "id": "acl_sec_security",
+      "level": "full",
+      "scope": {
+        "type": "space",
+        "spaceId": "space_security"
+      },
+      "subject": {
+        "type": "group",
+        "group": "Security"
+      }
+    },
+    {
+      "id": "acl_sec_admin",
+      "level": "full",
+      "scope": {
+        "type": "space",
+        "spaceId": "space_security"
+      },
+      "subject": {
+        "type": "role",
+        "role": "admin"
+      }
+    },
+    {
+      "id": "acl_irp_author",
+      "level": "full",
+      "scope": {
+        "type": "page",
+        "pageId": "page_irp"
+      },
+      "subject": {
+        "type": "user",
+        "userId": "u_sam"
+      }
+    }
+  ]
 }

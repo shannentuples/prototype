@@ -13,11 +13,18 @@ import {
 import { attachSessionUser, mintSessionToken } from "../middleware/session.js";
 import {
   canEditPage,
+  canGenerateDigest,
   canRequestReview,
   canReview,
   canViewAdminAudit,
-  filterCommentsForUser,
+  pagesVisibleToUser,
+  requirePageAccess,
+  resolvePageAccess,
 } from "../permissions.js";
+import {
+  getClaudeCallCount,
+  resetClaudeCallCount,
+} from "../services/claude.js";
 import { buildFeedbackDigest } from "../services/digest.js";
 import {
   activeReviewForPage,
@@ -34,7 +41,7 @@ import {
   resetStore,
   versionsForPage,
 } from "../store.js";
-import type { ApprovalRule } from "../types.js";
+import type { ApprovalRule, Page, User } from "../types.js";
 
 export const pagewellRouter = Router();
 
@@ -53,14 +60,11 @@ pagewellRouter.post("/session", sessionRateLimit, (req, res) => {
     const user = requireUser(userId);
     const session = mintSessionToken(user.id);
     refreshOverdue();
-    const state = getState();
     res.json({
       token: session.token,
       expiresAt: session.expiresAt,
       user,
-      workspace: state.workspace,
-      users: state.users,
-      pages: state.pages.map(summarizePage),
+      ...workspacePayload(user),
     });
   } catch (error) {
     sendError(res, error);
@@ -91,15 +95,23 @@ pagewellRouter.post("/session/switch", (req, res) => {
   }
 });
 
-pagewellRouter.get("/workspace", (_req, res) => {
+pagewellRouter.get("/workspace", (req, res) => {
   refreshOverdue();
-  const state = getState();
+  const viewer = requireUser(req.userId!);
   res.json({
-    workspace: state.workspace,
-    users: state.users,
-    pages: state.pages.map(summarizePage),
-    viewer: requireUser(_req.userId!),
+    ...workspacePayload(viewer),
+    viewer,
   });
+});
+
+/** Eval helper: Claude Messages call counter (no side effects). */
+pagewellRouter.get("/eval/claude-calls", (_req, res) => {
+  res.json({ count: getClaudeCallCount() });
+});
+
+pagewellRouter.post("/eval/claude-calls/reset", (_req, res) => {
+  resetClaudeCallCount();
+  res.json({ count: getClaudeCallCount() });
 });
 
 /** Reset workspace data — admin-only. */
@@ -134,51 +146,56 @@ pagewellRouter.post("/demo/reset", pagewellWriteRateLimit, (req, res) => {
 
 pagewellRouter.get("/pages", (req, res) => {
   refreshOverdue();
-  const state = getState();
+  const viewer = requireUser(req.userId!);
   res.json({
-    pages: state.pages.map(summarizePage),
-    viewer: requireUser(req.userId!),
+    ...workspacePayload(viewer),
+    viewer,
   });
 });
 
 pagewellRouter.get("/pages/:pageId", (req, res) => {
   refreshOverdue();
-  const viewer = requireUser(req.userId!);
-  const page = findPage(req.params.pageId);
-  if (!page) {
-    res.status(404).json({ error: "Page not found" });
-    return;
+  try {
+    const viewer = requireUser(req.userId!);
+    const page = findPage(req.params.pageId);
+    if (!page) {
+      res.status(404).json({ error: "Page not found" });
+      return;
+    }
+    requirePageAccess(viewer, page);
+
+    const versions = versionsForPage(page.id);
+    const current = versions.find((v) => v.id === page.currentVersionId) ?? null;
+    const approved =
+      versions.find((v) => v.id === page.approvedVersionId) ?? null;
+    const review = activeReviewForPage(page.id) ?? null;
+    const comments = commentsForPage(page.id);
+    const accessLevel = resolvePageAccess(viewer, page);
+
+    res.json({
+      viewer,
+      page: summarizePage(page, viewer),
+      currentVersion: current,
+      approvedVersion: approved,
+      versions,
+      review,
+      comments,
+      commentTotalOnPage: comments.length,
+      accessLevel,
+      permissions: {
+        canEdit: canEditPage(viewer, page),
+        canRequestReview: canRequestReview(viewer, page),
+        canReview:
+          canReview(viewer, page) &&
+          Boolean(review?.reviewerIds.includes(viewer.id)),
+        canGenerateDigest: canGenerateDigest(viewer, page),
+        canViewAdminAudit: canViewAdminAudit(viewer),
+      },
+      slackReminders: mockSlackReminders(page.id),
+    });
+  } catch (error) {
+    sendError(res, error);
   }
-
-  const versions = versionsForPage(page.id);
-  const current = versions.find((v) => v.id === page.currentVersionId) ?? null;
-  const approved =
-    versions.find((v) => v.id === page.approvedVersionId) ?? null;
-  const review = activeReviewForPage(page.id) ?? null;
-  const visibleComments = filterCommentsForUser(
-    viewer,
-    commentsForPage(page.id),
-  );
-
-  res.json({
-    viewer,
-    page,
-    currentVersion: current,
-    approvedVersion: approved,
-    versions,
-    review,
-    comments: visibleComments,
-    commentTotalOnPage: commentsForPage(page.id).length,
-    permissions: {
-      canEdit: canEditPage(viewer),
-      canRequestReview: canRequestReview(viewer),
-      canReview:
-        canReview(viewer) &&
-        Boolean(review?.reviewerIds.includes(viewer.id)),
-      canViewAdminAudit: canViewAdminAudit(viewer),
-    },
-    slackReminders: mockSlackReminders(page.id),
-  });
 });
 
 pagewellRouter.post(
@@ -187,8 +204,16 @@ pagewellRouter.post(
   (req, res) => {
   try {
     const viewer = requireUser(req.userId!);
-    if (!canRequestReview(viewer)) {
-      res.status(403).json({ error: "Only authors/admins can request review." });
+    const page = findPage(req.params.pageId);
+    if (!page) {
+      res.status(404).json({ error: "Page not found" });
+      return;
+    }
+    requirePageAccess(viewer, page);
+    if (!canRequestReview(viewer, page)) {
+      res.status(403).json({
+        error: "You do not have permission to request review on this page.",
+      });
       return;
     }
 
@@ -227,8 +252,16 @@ pagewellRouter.post(
   (req, res) => {
   try {
     const viewer = requireUser(req.userId!);
-    if (!canReview(viewer)) {
-      res.status(403).json({ error: "Only reviewers/admins can decide." });
+    const page = findPage(req.params.pageId);
+    if (!page) {
+      res.status(404).json({ error: "Page not found" });
+      return;
+    }
+    requirePageAccess(viewer, page);
+    if (!canReview(viewer, page)) {
+      res.status(403).json({
+        error: "You do not have permission to decide on this page.",
+      });
       return;
     }
     const decision = req.body?.decision;
@@ -259,8 +292,16 @@ pagewellRouter.post(
   (req, res) => {
   try {
     const viewer = requireUser(req.userId!);
-    if (!canEditPage(viewer)) {
-      res.status(403).json({ error: "Only authors/admins can edit pages." });
+    const page = findPage(req.params.pageId);
+    if (!page) {
+      res.status(404).json({ error: "Page not found" });
+      return;
+    }
+    requirePageAccess(viewer, page);
+    if (!canEditPage(viewer, page)) {
+      res.status(403).json({
+        error: "You do not have permission to edit this page.",
+      });
       return;
     }
     const content =
@@ -285,10 +326,20 @@ pagewellRouter.post(
 );
 
 pagewellRouter.get("/pages/:pageId/audit", (req, res) => {
-  const viewer = requireUser(req.userId!);
-  const state = getState();
-  const events = state.audit.filter((e) => e.pageId === req.params.pageId);
-  res.json({ events, viewer });
+  try {
+    const viewer = requireUser(req.userId!);
+    const page = findPage(req.params.pageId);
+    if (!page) {
+      res.status(404).json({ error: "Page not found" });
+      return;
+    }
+    requirePageAccess(viewer, page);
+    const state = getState();
+    const events = state.audit.filter((e) => e.pageId === req.params.pageId);
+    res.json({ events, viewer });
+  } catch (error) {
+    sendError(res, error);
+  }
 });
 
 pagewellRouter.get("/admin/audit", (req, res) => {
@@ -312,8 +363,16 @@ pagewellRouter.post(
         return;
       }
 
-      // Permissions: only comments this user may see are sent to Claude.
-      const visible = filterCommentsForUser(viewer, commentsForPage(page.id));
+      // Page access first — never call Claude without it.
+      requirePageAccess(viewer, page);
+      if (!canGenerateDigest(viewer, page)) {
+        res.status(403).json({
+          error: "You do not have permission to generate a digest for this page.",
+        });
+        return;
+      }
+
+      const comments = commentsForPage(page.id);
       const usersById = Object.fromEntries(
         getState().users.map((u) => [u.id, u]),
       );
@@ -321,18 +380,26 @@ pagewellRouter.post(
       const digest = await buildFeedbackDigest({
         pageTitle: page.title,
         viewer,
-        comments: visible,
+        comments,
         usersById,
       });
 
       res.json({
         digest,
-        visibleCommentIds: visible.map((c) => c.id),
-        hiddenCommentCount: commentsForPage(page.id).length - visible.length,
+        visibleCommentIds: comments.map((c) => c.id),
+        hiddenCommentCount: 0,
         viewer,
       });
     } catch (error) {
+      const status =
+        error && typeof error === "object" && "status" in error
+          ? Number((error as { status: number }).status) || 500
+          : 500;
       const message = error instanceof Error ? error.message : "Digest failed";
+      if (status === 403) {
+        res.status(403).json({ error: message });
+        return;
+      }
       if (message.includes("ANTHROPIC_API_KEY")) {
         res.status(503).json({ error: message });
         return;
@@ -344,25 +411,49 @@ pagewellRouter.post(
 );
 
 pagewellRouter.post("/pages/:pageId/digest/feedback", (req, res) => {
-  const viewer = requireUser(req.userId!);
-  const rating = req.body?.rating;
-  if (rating !== "up" && rating !== "down") {
-    res.status(400).json({ error: "rating must be 'up' or 'down'." });
-    return;
+  try {
+    const viewer = requireUser(req.userId!);
+    const page = findPage(req.params.pageId);
+    if (!page) {
+      res.status(404).json({ error: "Page not found" });
+      return;
+    }
+    requirePageAccess(viewer, page);
+    const rating = req.body?.rating;
+    if (rating !== "up" && rating !== "down") {
+      res.status(400).json({ error: "rating must be 'up' or 'down'." });
+      return;
+    }
+    const row = addDigestFeedback({
+      pageId: req.params.pageId,
+      userId: viewer.id,
+      rating,
+    });
+    res.json({ feedback: row });
+  } catch (error) {
+    sendError(res, error);
   }
-  const row = addDigestFeedback({
-    pageId: req.params.pageId,
-    userId: viewer.id,
-    rating,
-  });
-  res.json({ feedback: row });
 });
 
-function summarizePage(page: ReturnType<typeof findPage>) {
-  if (!page) return null;
+function workspacePayload(viewer: User) {
+  const state = getState();
+  const visible = pagesVisibleToUser(viewer, state.pages);
+  return {
+    workspace: state.workspace,
+    spaces: state.spaces,
+    users: state.users,
+    pages: visible.map((page) => summarizePage(page, viewer)),
+    hiddenPageCount: state.pages.length - visible.length,
+  };
+}
+
+function summarizePage(page: Page, viewer?: User) {
   const review = activeReviewForPage(page.id);
+  const space = getState().spaces.find((s) => s.id === page.spaceId);
   return {
     ...page,
+    spaceName: space?.name ?? page.spaceId,
+    accessLevel: viewer ? resolvePageAccess(viewer, page) : undefined,
     reviewSummary: review
       ? {
           id: review.id,

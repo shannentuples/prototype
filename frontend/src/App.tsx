@@ -55,6 +55,7 @@ function App() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [pages, setPages] = useState<PageSummary[]>([]);
+  const [hiddenPageCount, setHiddenPageCount] = useState(0);
   const [userId, setUserId] = useState(
     () => sessionStorage.getItem(USER_KEY) || "u_maya",
   );
@@ -102,9 +103,17 @@ function App() {
     setWorkspace(data.workspace);
     setUsers(data.users);
     setPages(data.pages);
+    setHiddenPageCount(data.hiddenPageCount ?? 0);
     setUserId(data.viewer.id);
     sessionStorage.setItem(USER_KEY, data.viewer.id);
-    if (!pageId && data.pages[0]) setPageId(data.pages[0].id);
+    const stillVisible = data.pages.some((page) => page.id === pageId);
+    if ((!pageId || !stillVisible) && data.pages[0]) {
+      setPageId(data.pages[0].id);
+    }
+    if (data.pages.length === 0) {
+      setPageId(null);
+      setDetail(null);
+    }
   }
 
   function handleApiFailure(err: unknown, fallback: string) {
@@ -136,6 +145,7 @@ function App() {
           setWorkspace(session.workspace);
           setUsers(session.users);
           setPages(session.pages);
+          setHiddenPageCount(session.hiddenPageCount ?? 0);
           setUserId(session.user.id);
           sessionStorage.setItem(USER_KEY, session.user.id);
           if (!pageId && session.pages[0]) setPageId(session.pages[0].id);
@@ -315,7 +325,10 @@ function App() {
                 <div className="guide-popover" role="note">
                   <ol>
                     <li>As Maya, generate the digest.</li>
-                    <li>Switch to Casey to see permission filtering.</li>
+                    <li>
+                      Switch to Casey: the restricted Security page is hidden,
+                      and the digest only works on pages she can open.
+                    </li>
                     <li>As Sam, approve this version.</li>
                     <li>As Maya, edit the page and watch the approval reset.</li>
                   </ol>
@@ -371,6 +384,9 @@ function App() {
                   onClick={() => setPageId(page.id)}
                 >
                   <span className="page-title">{page.title}</span>
+                  {page.spaceName ? (
+                    <span className="meta">{page.spaceName}</span>
+                  ) : null}
                   <span className={`status badge status-${page.status}`}>
                     {page.status.replace("_", " ")}
                   </span>
@@ -378,6 +394,11 @@ function App() {
               </li>
             ))}
           </ul>
+          {hiddenPageCount > 0 ? (
+            <p className="meta hidden-pages-note">
+              Some pages are hidden because you don&apos;t have access.
+            </p>
+          ) : null}
           {viewer ? (
             <p className="meta">
               {viewer.title} · {viewer.role.replace("_", " ")}
@@ -465,9 +486,7 @@ function App() {
                   {docTab === "comments" ? (
                     <>
                       <p className="meta">
-                        Showing {detail.comments.length} of{" "}
-                        {detail.commentTotalOnPage} (permissions filtered on
-                        the server)
+                        {detail.comments.length} comments on this page
                       </p>
                       <ul className="comments">
                         {detail.comments.map((comment) => {
@@ -477,8 +496,7 @@ function App() {
                           return (
                             <li key={comment.id} id={comment.id}>
                               <p className="meta">
-                                <code>{comment.id}</code> · {author?.name} ·{" "}
-                                {comment.audience}
+                                <code>{comment.id}</code> · {author?.name}
                                 {comment.resolved ? " · resolved" : ""}
                               </p>
                               <p>{comment.body}</p>
@@ -758,14 +776,13 @@ function App() {
                   </button>
                 </div>
                 <p className="meta">
-                  Groups duplicates and conflicts from comments you can see.
-                  Uses Claude; never approves on its own.
+                  Groups duplicates and conflicts across all comments on this
+                  page. Uses Claude; never approves on its own.
                 </p>
                 {digest ? (
                   <>
                     <p className="meta">
-                      Sent {digest.digest.commentCountSent} comments · hid{" "}
-                      {digest.hiddenCommentCount} from this viewer ·{" "}
+                      Sent {digest.digest.commentCountSent} comments ·{" "}
                       {digest.digest.model}
                     </p>
                     <p className="disclaimer">{digest.digest.disclaimer}</p>
@@ -808,16 +825,8 @@ function App() {
                       </button>
                     </div>
                   </>
-                ) : userId !== "u_casey" ? (
-                  <p className="meta">
-                    No digest yet. Switch to Casey (view-only) to see
-                    permission filtering on comments.
-                  </p>
                 ) : (
-                  <p className="meta">
-                    No digest yet. Generate one to see which comments are
-                    visible to you.
-                  </p>
+                  <p className="meta">No digest yet. Generate one to summarize feedback.</p>
                 )}
               </section>
             </>

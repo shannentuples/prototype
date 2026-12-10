@@ -24,14 +24,21 @@
     "expectConflicts": []
   },
   {
-    "id": "isp-view-only-hides-reviewer-threads",
+    "id": "isp-view-only-sees-all-page-comments",
     "pageId": "page_isp",
     "userId": "u_casey",
-    "description": "View-only digest must not see reviewer-only conflict IDs",
+    "description": "View access to a page reveals every comment on that page",
     "expectDuplicateGroups": [],
     "expectConflicts": [],
-    "expectHiddenIds": ["c_isp_01", "c_isp_03", "c_isp_08"],
-    "expectVisibleIds": ["c_isp_09", "c_isp_11"]
+    "expectVisibleIds": ["c_isp_01", "c_isp_09", "c_isp_11"]
+  },
+  {
+    "id": "irp-view-only-forbidden",
+    "pageId": "page_irp",
+    "userId": "u_casey",
+    "description": "Casey cannot digest the restricted Security playbook",
+    "expectStatus": 403,
+    "expectNoClaudeCall": true
   },
   {
     "id": "vrp-dpa-duplicates",
@@ -72,15 +79,5 @@
     "description": "Ops manager autonomy vs HR/Legal central control conflict",
     "expectDuplicateGroups": [["c_rwp_03", "c_rwp_10"]],
     "expectConflicts": [["c_rwp_03", "c_rwp_04"], ["c_rwp_03", "c_rwp_07"]]
-  },
-  {
-    "id": "rwp-view-only-permissions",
-    "pageId": "page_rwp",
-    "userId": "u_casey",
-    "description": "View-only should see public MDM note but not author_admin plan",
-    "expectDuplicateGroups": [],
-    "expectConflicts": [],
-    "expectHiddenIds": ["c_rwp_08", "c_rwp_01"],
-    "expectVisibleIds": ["c_rwp_09"]
   }
 ]

@@ -19,6 +19,17 @@ import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages
 export const CLAUDE_MODEL =
   process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-5-5";
 
+/** Counts real Messages API calls (for evals asserting 403 paths skip Claude). */
+let claudeCallCount = 0;
+
+export function getClaudeCallCount(): number {
+  return claudeCallCount;
+}
+
+export function resetClaudeCallCount(): void {
+  claudeCallCount = 0;
+}
+
 export function getAnthropicClient(): Anthropic {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) {
@@ -87,6 +98,7 @@ export async function createClaudeTextMessage(input: {
     { role: "user", content: input.prompt },
   ];
 
+  claudeCallCount += 1;
   const response = await client.messages.create({
     model: CLAUDE_MODEL,
     max_tokens: input.maxTokens ?? 4096,

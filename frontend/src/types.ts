@@ -2,6 +2,8 @@
 
 export type UserRole = "author" | "reviewer" | "admin" | "view_only";
 
+export type PageAccessLevel = "view" | "comment" | "edit" | "full";
+
 export type User = {
   id: string;
   name: string;
@@ -26,12 +28,16 @@ export type PageStatus =
 export type PageSummary = {
   id: string;
   title: string;
+  spaceId: string;
+  spaceName?: string;
+  authorId: string;
   status: PageStatus;
   currentVersionId: string;
   approvedVersionId: string | null;
   approvedAt: string | null;
   changedSinceApproval: boolean;
   activeReviewId: string | null;
+  accessLevel?: PageAccessLevel | "none";
   reviewSummary: {
     id: string;
     dueDate: string;
@@ -59,7 +65,6 @@ export type Comment = {
   authorId: string;
   body: string;
   createdAt: string;
-  audience: "everyone" | "reviewers" | "author_admin";
   resolved: boolean;
   topic?: string;
 };
@@ -103,10 +108,12 @@ export type PageDetail = {
   review: ReviewRequest | null;
   comments: Comment[];
   commentTotalOnPage: number;
+  accessLevel?: PageAccessLevel | "none";
   permissions: {
     canEdit: boolean;
     canRequestReview: boolean;
     canReview: boolean;
+    canGenerateDigest?: boolean;
     canViewAdminAudit: boolean;
   };
   slackReminders: Array<{

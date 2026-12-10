@@ -1,12 +1,12 @@
 /**
  * Pagewell domain types.
- * Kept flat and explicit so you can explain any field live in an interview.
+ * Access is workspace / space / page level — not per-comment.
  */
 
 export type UserRole = "author" | "reviewer" | "admin" | "view_only";
 
-/** Who may see a given comment thread. Filtered on the backend before Claude. */
-export type CommentAudience = "everyone" | "reviewers" | "author_admin";
+/** Pagewell sharing levels (View → Full). */
+export type PageAccessLevel = "view" | "comment" | "edit" | "full";
 
 export type PageStatus =
   | "draft"
@@ -14,11 +14,13 @@ export type PageStatus =
   | "changes_requested"
   | "approved";
 
-export type ReviewerDecision = "pending" | "approved" | "changes_requested" | "overdue";
+export type ReviewerDecision =
+  | "pending"
+  | "approved"
+  | "changes_requested"
+  | "overdue";
 
-export type ApprovalRule =
-  | { type: "all" }
-  | { type: "n_of_m"; n: number };
+export type ApprovalRule = { type: "all" } | { type: "n_of_m"; n: number };
 
 export type User = {
   id: string;
@@ -26,7 +28,7 @@ export type User = {
   email: string;
   title: string;
   role: UserRole;
-  /** Display group for reviewers, e.g. Legal / Security */
+  /** Display group, e.g. Legal / Security */
   group?: string;
 };
 
@@ -34,6 +36,29 @@ export type Workspace = {
   id: string;
   name: string;
   plan: string;
+};
+
+export type Space = {
+  id: string;
+  name: string;
+};
+
+/**
+ * ACL entry. More specific scopes win (page > space > workspace).
+ * Subject: user, group name, role, or everyone in the workspace.
+ */
+export type AccessGrant = {
+  id: string;
+  level: PageAccessLevel | "none";
+  scope:
+    | { type: "workspace" }
+    | { type: "space"; spaceId: string }
+    | { type: "page"; pageId: string };
+  subject:
+    | { type: "everyone" }
+    | { type: "role"; role: UserRole }
+    | { type: "group"; group: string }
+    | { type: "user"; userId: string };
 };
 
 export type PageVersion = {
@@ -44,7 +69,6 @@ export type PageVersion = {
   content: string;
   createdAt: string;
   createdBy: string;
-  /** Set when this version is pinned by an approval. */
   pinnedLabel?: string;
 };
 
@@ -55,9 +79,7 @@ export type Comment = {
   authorId: string;
   body: string;
   createdAt: string;
-  audience: CommentAudience;
   resolved: boolean;
-  /** Soft grouping hint for evals / UI (optional). */
   topic?: string;
 };
 
@@ -70,14 +92,12 @@ export type ReviewerState = {
 export type ReviewRequest = {
   id: string;
   pageId: string;
-  /** Version that was sent for review. */
   versionId: string;
   requestedBy: string;
   reviewerIds: string[];
   dueDate: string;
   rule: ApprovalRule;
   createdAt: string;
-  /** Only one active review per page. */
   active: boolean;
   reviewers: Record<string, ReviewerState>;
 };
@@ -103,10 +123,11 @@ export type DigestFeedback = {
 export type Page = {
   id: string;
   title: string;
-  /** System-owned — never set directly from the client. */
+  spaceId: string;
+  /** Page owner — always retains access in seed ACLs. */
+  authorId: string;
   status: PageStatus;
   currentVersionId: string;
-  /** Last version that received a satisfying approval under the active rule. */
   approvedVersionId: string | null;
   approvedAt: string | null;
   changedSinceApproval: boolean;
@@ -115,6 +136,8 @@ export type Page = {
 
 export type SeedData = {
   workspace: Workspace;
+  spaces: Space[];
+  access: AccessGrant[];
   users: User[];
   pages: Page[];
   versions: PageVersion[];
