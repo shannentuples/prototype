@@ -103,7 +103,13 @@ textarea {
 .sidebar {
   border-right: 1px solid var(--line);
   padding: 1rem;
-  background: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  position: sticky;
+  top: 76px;
+  align-self: start;
+  max-height: calc(100vh - 76px);
+  overflow-y: auto;
 }
 
 .sidebar-head {
@@ -369,6 +375,9 @@ button:disabled {
   .sidebar {
     border-right: 0;
     border-bottom: 1px solid var(--line);
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
 
   .topbar {
