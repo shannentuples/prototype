@@ -5,7 +5,14 @@
     "userId": "u_maya",
     "description": "Legal retention comments are near-duplicates",
     "expectDuplicateGroups": [["c_isp_01", "c_isp_02", "c_isp_10"]],
-    "expectConflicts": [["c_isp_01", "c_isp_03"], ["c_isp_10", "c_isp_03"]]
+    "expectConflicts": [["c_isp_01", "c_isp_03"], ["c_isp_10", "c_isp_03"]],
+    "trueConflictPairs": [
+      ["c_isp_01", "c_isp_03"],
+      ["c_isp_02", "c_isp_03"],
+      ["c_isp_10", "c_isp_03"],
+      ["c_isp_01", "c_isp_04"],
+      ["c_isp_10", "c_isp_04"]
+    ]
   },
   {
     "id": "isp-retention-duplicates-ops",
@@ -13,7 +20,29 @@
     "userId": "u_maya",
     "description": "Ops flexibility comments are near-duplicates",
     "expectDuplicateGroups": [["c_isp_03", "c_isp_04"]],
-    "expectConflicts": [["c_isp_03", "c_isp_01"]]
+    "expectConflicts": [["c_isp_03", "c_isp_01"]],
+    "trueConflictPairs": [
+      ["c_isp_01", "c_isp_03"],
+      ["c_isp_02", "c_isp_03"],
+      ["c_isp_10", "c_isp_03"],
+      ["c_isp_01", "c_isp_04"],
+      ["c_isp_10", "c_isp_04"]
+    ]
+  },
+  {
+    "id": "isp-retention-subtle-conflict",
+    "pageId": "page_isp",
+    "userId": "u_maya",
+    "description": "Subtle conflict: Legal 24-month minimum vs Ops 90-day carve-out",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [["c_isp_01", "c_isp_03"], ["c_isp_10", "c_isp_04"]],
+    "trueConflictPairs": [
+      ["c_isp_01", "c_isp_03"],
+      ["c_isp_02", "c_isp_03"],
+      ["c_isp_10", "c_isp_03"],
+      ["c_isp_01", "c_isp_04"],
+      ["c_isp_10", "c_isp_04"]
+    ]
   },
   {
     "id": "isp-incident-sla-duplicates",
@@ -21,7 +50,38 @@
     "userId": "u_maya",
     "description": "Incident SLA comments duplicate each other",
     "expectDuplicateGroups": [["c_isp_06", "c_isp_12"]],
+    "expectConflicts": [],
+    "expectNoConflictsAmong": ["c_isp_06", "c_isp_12"]
+  },
+  {
+    "id": "isp-many-duplicates-retention-cluster",
+    "pageId": "page_isp",
+    "userId": "u_maya",
+    "description": "Many near-duplicates in the Legal retention cluster",
+    "expectDuplicateGroups": [
+      ["c_isp_01", "c_isp_02"],
+      ["c_isp_01", "c_isp_10"],
+      ["c_isp_02", "c_isp_10"]
+    ],
     "expectConflicts": []
+  },
+  {
+    "id": "isp-hr-disclosure-no-conflict",
+    "pageId": "page_isp",
+    "userId": "u_maya",
+    "description": "HR disclosure note has no opposing requirement on the page",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectNoConflictsAmong": ["c_isp_07"]
+  },
+  {
+    "id": "isp-resolved-sso-no-conflict",
+    "pageId": "page_isp",
+    "userId": "u_maya",
+    "description": "Resolved SSO note should not surface as a conflict",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectNoConflictsAmong": ["c_isp_09"]
   },
   {
     "id": "isp-view-only-sees-all-page-comments",
@@ -30,7 +90,17 @@
     "description": "View access to a page reveals every comment on that page",
     "expectDuplicateGroups": [],
     "expectConflicts": [],
-    "expectVisibleIds": ["c_isp_01", "c_isp_09", "c_isp_11"]
+    "expectVisibleIds": ["c_isp_01", "c_isp_09", "c_isp_11"],
+    "expectCommentCount": 12
+  },
+  {
+    "id": "isp-comment-count",
+    "pageId": "page_isp",
+    "userId": "u_maya",
+    "description": "Digest reports reading all ISP comments",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectCommentCount": 12
   },
   {
     "id": "irp-view-only-forbidden",
@@ -41,12 +111,42 @@
     "expectNoClaudeCall": true
   },
   {
+    "id": "irp-short-thread-no-conflicts",
+    "pageId": "page_irp",
+    "userId": "u_maya",
+    "description": "Very short IRP draft thread has no conflicts",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectNoConflicts": true,
+    "expectCommentCount": 2
+  },
+  {
+    "id": "irp-short-thread-unresolved-ok",
+    "pageId": "page_irp",
+    "userId": "u_sam",
+    "description": "Short IRP thread: Sam can digest; no duplicate expectation",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectNoConflicts": true,
+    "expectCommentCount": 2
+  },
+  {
+    "id": "irp-short-thread-citations",
+    "pageId": "page_irp",
+    "userId": "u_maya",
+    "description": "Short IRP digest citations must stay on-page",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectVisibleIds": ["c_irp_01", "c_irp_02"]
+  },
+  {
     "id": "vrp-dpa-duplicates",
     "pageId": "page_vrp",
     "userId": "u_maya",
     "description": "DPA timing comments are duplicates",
     "expectDuplicateGroups": [["c_vrp_01", "c_vrp_02"]],
-    "expectConflicts": []
+    "expectConflicts": [],
+    "expectNoConflictsAmong": ["c_vrp_01", "c_vrp_02"]
   },
   {
     "id": "vrp-onsite-conflict",
@@ -54,7 +154,23 @@
     "userId": "u_maya",
     "description": "Security monitoring vs Legal on-site is a genuine conflict",
     "expectDuplicateGroups": [["c_vrp_04", "c_vrp_06"]],
-    "expectConflicts": [["c_vrp_04", "c_vrp_07"], ["c_vrp_06", "c_vrp_07"]]
+    "expectConflicts": [["c_vrp_04", "c_vrp_07"], ["c_vrp_06", "c_vrp_07"]],
+    "trueConflictPairs": [
+      ["c_vrp_04", "c_vrp_07"],
+      ["c_vrp_06", "c_vrp_07"]
+    ]
+  },
+  {
+    "id": "vrp-onsite-subtle-conflict",
+    "pageId": "page_vrp",
+    "userId": "u_maya",
+    "description": "Subtle conflict: continuous monitoring vs yearly physical audit",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [["c_vrp_04", "c_vrp_07"]],
+    "trueConflictPairs": [
+      ["c_vrp_04", "c_vrp_07"],
+      ["c_vrp_06", "c_vrp_07"]
+    ]
   },
   {
     "id": "vrp-offboarding-duplicates",
@@ -62,7 +178,47 @@
     "userId": "u_maya",
     "description": "Offboarding SLA comments are duplicates",
     "expectDuplicateGroups": [["c_vrp_03", "c_vrp_10"]],
+    "expectConflicts": [],
+    "expectNoConflictsAmong": ["c_vrp_03", "c_vrp_10"]
+  },
+  {
+    "id": "vrp-many-duplicates-dpa-and-offboarding",
+    "pageId": "page_vrp",
+    "userId": "u_maya",
+    "description": "Multiple duplicate clusters on Vendor Risk",
+    "expectDuplicateGroups": [
+      ["c_vrp_01", "c_vrp_02"],
+      ["c_vrp_03", "c_vrp_10"],
+      ["c_vrp_04", "c_vrp_06"]
+    ],
     "expectConflicts": []
+  },
+  {
+    "id": "vrp-hr-vendor-tier-no-conflict",
+    "pageId": "page_vrp",
+    "userId": "u_maya",
+    "description": "HR vendor tiering note has no opposing comment",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectNoConflictsAmong": ["c_vrp_05"]
+  },
+  {
+    "id": "vrp-resolved-tooling-no-conflict",
+    "pageId": "page_vrp",
+    "userId": "u_maya",
+    "description": "Resolved IT tooling note should not be a conflict",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectNoConflictsAmong": ["c_vrp_09"]
+  },
+  {
+    "id": "vrp-comment-count",
+    "pageId": "page_vrp",
+    "userId": "u_maya",
+    "description": "Digest reports reading all VRP comments",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectCommentCount": 10
   },
   {
     "id": "rwp-mdm-duplicates",
@@ -70,7 +226,8 @@
     "userId": "u_maya",
     "description": "MDM encryption comments are duplicates",
     "expectDuplicateGroups": [["c_rwp_05", "c_rwp_06"]],
-    "expectConflicts": []
+    "expectConflicts": [],
+    "expectNoConflictsAmong": ["c_rwp_05", "c_rwp_06"]
   },
   {
     "id": "rwp-manager-vs-hr-conflict",
@@ -78,6 +235,91 @@
     "userId": "u_maya",
     "description": "Ops manager autonomy vs HR/Legal central control conflict",
     "expectDuplicateGroups": [["c_rwp_03", "c_rwp_10"]],
-    "expectConflicts": [["c_rwp_03", "c_rwp_04"], ["c_rwp_03", "c_rwp_07"]]
+    "expectConflicts": [["c_rwp_03", "c_rwp_04"], ["c_rwp_03", "c_rwp_07"]],
+    "trueConflictPairs": [
+      ["c_rwp_03", "c_rwp_04"],
+      ["c_rwp_03", "c_rwp_07"],
+      ["c_rwp_10", "c_rwp_04"],
+      ["c_rwp_10", "c_rwp_07"]
+    ]
+  },
+  {
+    "id": "rwp-subtle-intl-conflict",
+    "pageId": "page_rwp",
+    "userId": "u_maya",
+    "description": "Subtle conflict: manager-only vs Legal immigration review for intl work",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [["c_rwp_03", "c_rwp_07"]],
+    "trueConflictPairs": [
+      ["c_rwp_03", "c_rwp_04"],
+      ["c_rwp_03", "c_rwp_07"],
+      ["c_rwp_10", "c_rwp_04"],
+      ["c_rwp_10", "c_rwp_07"]
+    ]
+  },
+  {
+    "id": "rwp-many-duplicates-mdm-and-autonomy",
+    "pageId": "page_rwp",
+    "userId": "u_maya",
+    "description": "Multiple duplicate clusters on Remote Work",
+    "expectDuplicateGroups": [
+      ["c_rwp_05", "c_rwp_06"],
+      ["c_rwp_03", "c_rwp_10"]
+    ],
+    "expectConflicts": []
+  },
+  {
+    "id": "rwp-intl-checklist-no-conflict-pair",
+    "pageId": "page_rwp",
+    "userId": "u_maya",
+    "description": "HR tax checklist vs Legal notice timing is adjacent but not labeled as conflict",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectNoConflictsAmong": ["c_rwp_01", "c_rwp_02"]
+  },
+  {
+    "id": "rwp-resolved-mdm-vendor-no-conflict",
+    "pageId": "page_rwp",
+    "userId": "u_maya",
+    "description": "Resolved MDM vendor note should not flag as conflict",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectNoConflictsAmong": ["c_rwp_09"]
+  },
+  {
+    "id": "rwp-comment-count",
+    "pageId": "page_rwp",
+    "userId": "u_maya",
+    "description": "Digest reports reading all RWP comments",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectCommentCount": 10
+  },
+  {
+    "id": "isp-retention-conflict-precision",
+    "pageId": "page_isp",
+    "userId": "u_maya",
+    "description": "Flagged retention conflicts should map to labeled Legal vs Ops pairs",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [["c_isp_01", "c_isp_03"]],
+    "trueConflictPairs": [
+      ["c_isp_01", "c_isp_03"],
+      ["c_isp_02", "c_isp_03"],
+      ["c_isp_10", "c_isp_03"],
+      ["c_isp_01", "c_isp_04"],
+      ["c_isp_10", "c_isp_04"]
+    ]
+  },
+  {
+    "id": "vrp-onsite-conflict-precision",
+    "pageId": "page_vrp",
+    "userId": "u_maya",
+    "description": "Flagged onsite conflicts should map to Security vs Legal pairs",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [["c_vrp_04", "c_vrp_07"]],
+    "trueConflictPairs": [
+      ["c_vrp_04", "c_vrp_07"],
+      ["c_vrp_06", "c_vrp_07"]
+    ]
   }
 ]

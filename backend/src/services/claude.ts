@@ -77,11 +77,36 @@ export function logClaudeRawResponse(label: string, response: Message): void {
   }
 }
 
+export type TokenUsage = {
+  inputTokens: number;
+  outputTokens: number;
+};
+
+/** Sonnet 5.5 list prices: $2 / M input tokens, $10 / M output tokens. */
+export function estimateSonnet55CostUsd(
+  inputTokens: number,
+  outputTokens: number,
+): number {
+  return (inputTokens * 2 + outputTokens * 10) / 1_000_000;
+}
+
+export function usageFromMessage(response: Message): TokenUsage {
+  const usage = response.usage as {
+    input_tokens?: number;
+    output_tokens?: number;
+  };
+  return {
+    inputTokens: Number(usage?.input_tokens) || 0,
+    outputTokens: Number(usage?.output_tokens) || 0,
+  };
+}
+
 export type ClaudeTextResult = {
   answer: string;
   model: string;
   stopReason: string | null;
   response: Message;
+  usage: TokenUsage;
 };
 
 /**
@@ -119,11 +144,14 @@ export async function createClaudeTextMessage(input: {
     );
   }
 
+  const usage = usageFromMessage(response);
+
   return {
     answer: answer || "(Claude returned an empty response.)",
     model: response.model || CLAUDE_MODEL,
     stopReason: response.stop_reason,
     response,
+    usage,
   };
 }
 

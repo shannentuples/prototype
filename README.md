@@ -51,21 +51,26 @@ Persona switcher is in the header. **Reset workspace** (admin) reloads the seed 
 
 ## Evaluation
 
-Labeled cases in `evals/digest-cases.json` score the live digest: expected duplicate groups, conflicts, and the Casey → Incident Response Playbook **403 / no Claude call** path.
+Labeled cases in `evals/digest-cases.json` (~30 across all four pages) score the live digest: duplicates, conflicts, short/no-conflict threads, citation validity, and the Casey → Incident Response Playbook **403 / no Claude call** path. `npm run evals` also runs the citation-sanitizer unit test.
 
 ```bash
-npm run evals          # digest labeled scoring (needs Claude on the API)
+npm run evals          # citation unit test + digest labeled scoring (needs Claude on the API)
 npm run evals:smoke    # health, session, ACL smoke checks
 ```
 
-**Latest results** (API: Railway production, **Dec 10, 2026**, America/Phoenix):
+**Latest results** (local API with Claude key, **Dec 10, 2026**, America/Phoenix):
 
-| Suite | Result |
+| Suite / metric | Result |
 | --- | --- |
-| `npm run evals` (digest) | **19 / 20 checks passed — 95%** (1 non-deterministic miss on a Vendor Risk conflict grouping) |
-| `npm run evals:smoke` | **7 / 7 passed** |
+| `npm run evals` overall | **91 / 93 checks passed — 98%** |
+| Conflicts caught | **13 / 13 — 100%** |
+| Flagged conflicts that are real | **22 / 22 — 100%** |
+| Duplicate grouping | **14 / 16 — 88%** |
+| Citation validity | **29 / 29 — 100%** |
+| Average cost per digest | **$0.009483** (n=29) |
+| `npm run evals:smoke` | **7 / 7 passed** (prior run) |
 
-Claude output varies; occasional misses on conflict/duplicate grouping are expected.
+Claude output varies; occasional misses on duplicate grouping are expected.
 
 ---
 

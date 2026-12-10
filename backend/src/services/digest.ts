@@ -6,6 +6,8 @@
 import {
   CLAUDE_MODEL,
   createClaudeTextMessage,
+  estimateSonnet55CostUsd,
+  type TokenUsage,
 } from "./claude.js";
 import type { Comment, User } from "../types.js";
 
@@ -21,10 +23,47 @@ export type DigestResult = {
   items: DigestItem[];
   rawText: string;
   commentCountSent: number;
+  /** Items dropped because they cited a comment ID not on the page. */
+  droppedInvalidCitations: number;
+  usage: TokenUsage | null;
+  estimatedCostUsd: number | null;
 };
 
 const DISCLAIMER =
   "AI-generated feedback digest for navigation only. It does not approve documents or recommend approval. Always read the source comments.";
+
+type RawDigestItem = {
+  summary: string;
+  kind: DigestItem["kind"];
+  commentIds: string[];
+};
+
+/**
+ * Drop any digest item that cites a comment ID not in `allowedIds`.
+ * Valid items keep only (already-valid) citation IDs.
+ */
+export function sanitizeDigestItems(
+  items: RawDigestItem[],
+  allowedIds: Set<string>,
+): { items: DigestItem[]; droppedCount: number } {
+  let droppedCount = 0;
+  const kept: DigestItem[] = [];
+
+  for (const item of items) {
+    const hasInvalid = item.commentIds.some((id) => !allowedIds.has(id));
+    if (hasInvalid) {
+      droppedCount += 1;
+      continue;
+    }
+    kept.push({
+      kind: item.kind,
+      summary: item.summary,
+      commentIds: [...item.commentIds],
+    });
+  }
+
+  return { items: kept, droppedCount };
+}
 
 export async function buildFeedbackDigest(input: {
   pageTitle: string;
@@ -41,6 +80,9 @@ export async function buildFeedbackDigest(input: {
       items: [],
       rawText: "No comments visible to this user.",
       commentCountSent: 0,
+      droppedInvalidCitations: 0,
+      usage: null,
+      estimatedCostUsd: null,
     };
   }
 
@@ -90,7 +132,25 @@ export async function buildFeedbackDigest(input: {
       ? ""
       : result.answer;
 
-  const items = parseDigestItems(rawText, new Set(comments.map((c) => c.id)));
+  const allowedIds = new Set(comments.map((c) => c.id));
+  const parsed = parseDigestItemsRaw(rawText);
+  const { items, droppedCount } = sanitizeDigestItems(parsed, allowedIds);
+  if (droppedCount > 0) {
+    console.log(
+      `[digest:citations] dropped ${droppedCount} item(s) with invalid comment ID citations`,
+    );
+  }
+
+  const usage = result.usage;
+  const estimatedCostUsd = usage
+    ? estimateSonnet55CostUsd(usage.inputTokens, usage.outputTokens)
+    : null;
+
+  if (usage && estimatedCostUsd != null) {
+    console.log(
+      `[digest:cost] inputTokens=${usage.inputTokens} outputTokens=${usage.outputTokens} estimatedCostUsd=${estimatedCostUsd.toFixed(6)}`,
+    );
+  }
 
   return {
     model: result.model || CLAUDE_MODEL,
@@ -98,13 +158,14 @@ export async function buildFeedbackDigest(input: {
     items,
     rawText,
     commentCountSent: comments.length,
+    droppedInvalidCitations: droppedCount,
+    usage,
+    estimatedCostUsd,
   };
 }
 
-function parseDigestItems(
-  rawText: string,
-  allowedIds: Set<string>,
-): DigestItem[] {
+/** Parse model JSON without filtering citations (sanitizer runs next). */
+export function parseDigestItemsRaw(rawText: string): RawDigestItem[] {
   const jsonSlice = extractJsonObject(rawText);
   if (!jsonSlice) return [];
 
@@ -119,10 +180,7 @@ function parseDigestItems(
         const kind = row.kind;
         const summary = typeof row.summary === "string" ? row.summary.trim() : "";
         const commentIds = Array.isArray(row.commentIds)
-          ? row.commentIds.filter(
-              (id): id is string =>
-                typeof id === "string" && allowedIds.has(id),
-            )
+          ? row.commentIds.filter((id): id is string => typeof id === "string")
           : [];
         if (
           !summary ||
@@ -132,9 +190,9 @@ function parseDigestItems(
         ) {
           return null;
         }
-        return { kind, summary, commentIds } satisfies DigestItem;
+        return { kind, summary, commentIds } satisfies RawDigestItem;
       })
-      .filter((x): x is DigestItem => Boolean(x));
+      .filter((x): x is RawDigestItem => Boolean(x));
   } catch {
     return [];
   }

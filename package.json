@@ -17,8 +17,9 @@
     "build:backend": "npm run build --workspace=backend",
     "start": "npm run start --workspace=backend",
     "lint": "npm run lint --workspace=backend && npm run lint --workspace=frontend",
-    "evals": "node evals/run-digest.mjs",
+    "evals": "npm run test:citations && node evals/run-digest.mjs",
     "evals:smoke": "node evals/run.mjs",
-    "evals:digest": "node evals/run-digest.mjs"
+    "evals:digest": "node evals/run-digest.mjs",
+    "test:citations": "npm exec -w backend -- tsx ../evals/test-citations.mjs"
   }
 }

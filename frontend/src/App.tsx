@@ -171,6 +171,8 @@ function App() {
   }, [pageId, ready, userId]);
 
   const reviewers = users.filter((u) => u.role === "reviewer");
+  const digestConflictCount =
+    digest?.digest.items.filter((item) => item.kind === "conflict").length ?? 0;
 
   async function onSwitchUser(nextId: string) {
     setBusy("switch");
@@ -782,8 +784,13 @@ function App() {
                 {digest ? (
                   <>
                     <p className="meta">
-                      Sent {digest.digest.commentCountSent} comments ·{" "}
+                      Read {digest.digest.commentCountSent} comments ·{" "}
                       {digest.digest.model}
+                    </p>
+                    <p className="meta">
+                      {digestConflictCount > 0
+                        ? `${digestConflictCount} conflict${digestConflictCount === 1 ? "" : "s"} flagged`
+                        : "No conflicts detected"}
                     </p>
                     <p className="disclaimer">{digest.digest.disclaimer}</p>
                     <ul className="digest-list">

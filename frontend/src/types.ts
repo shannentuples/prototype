@@ -134,6 +134,8 @@ export type DigestResponse = {
       commentIds: string[];
     }>;
     commentCountSent: number;
+    droppedInvalidCitations?: number;
+    estimatedCostUsd?: number | null;
   };
   visibleCommentIds: string[];
   hiddenCommentCount: number;
