@@ -3,7 +3,10 @@
  * Never approves or recommends approval. Groups duplicates, flags conflicts,
  * lists unresolved items, and cites source comment IDs.
  */
-import { CLAUDE_MODEL, getAnthropicClient } from "./claude.js";
+import {
+  CLAUDE_MODEL,
+  createClaudeTextMessage,
+} from "./claude.js";
 import type { Comment, User } from "../types.js";
 
 export type DigestItem = {
@@ -75,23 +78,22 @@ export async function buildFeedbackDigest(input: {
     JSON.stringify(payload, null, 2),
   ].join("\n");
 
-  const client = getAnthropicClient();
-  const response = await client.messages.create({
-    model: CLAUDE_MODEL,
-    max_tokens: 1600,
-    messages: [{ role: "user", content: prompt }],
+  const result = await createClaudeTextMessage({
+    label: "digest",
+    prompt,
+    // max_tokens includes any thinking + text on Sonnet 5.5
+    maxTokens: 4096,
   });
 
-  const rawText = response.content
-    .filter((block) => block.type === "text")
-    .map((block) => block.text)
-    .join("\n")
-    .trim();
+  const rawText =
+    result.answer === "(Claude returned an empty response.)"
+      ? ""
+      : result.answer;
 
   const items = parseDigestItems(rawText, new Set(comments.map((c) => c.id)));
 
   return {
-    model: CLAUDE_MODEL,
+    model: result.model || CLAUDE_MODEL,
     disclaimer: DISCLAIMER,
     items,
     rawText,
