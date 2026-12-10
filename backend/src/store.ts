@@ -28,18 +28,51 @@ function loadSeed(): SeedData {
   return JSON.parse(raw) as SeedData;
 }
 
+/** Keep IRP author + Maya Security ACL consistent even if an old seed ships. */
+function normalizeSeed(seed: SeedData): SeedData {
+  const irp = seed.pages.find((page) => page.id === "page_irp");
+  if (irp) irp.authorId = "u_maya";
+
+  const access = seed.access ?? [];
+  const has = (id: string) => access.some((grant) => grant.id === id);
+  if (!has("acl_sec_maya")) {
+    access.push({
+      id: "acl_sec_maya",
+      level: "edit",
+      scope: { type: "space", spaceId: "space_security" },
+      subject: { type: "user", userId: "u_maya" },
+    });
+  }
+  if (!has("acl_irp_author")) {
+    access.push({
+      id: "acl_irp_author",
+      level: "full",
+      scope: { type: "page", pageId: "page_irp" },
+      subject: { type: "user", userId: "u_maya" },
+    });
+  } else {
+    const grant = access.find((row) => row.id === "acl_irp_author");
+    if (grant && grant.subject.type === "user") {
+      grant.subject.userId = "u_maya";
+      grant.level = "full";
+    }
+  }
+  seed.access = access;
+  return seed;
+}
+
 function clone<T>(value: T): T {
   return structuredClone(value);
 }
 
-let state: AppState = clone(loadSeed());
+let state: AppState = clone(normalizeSeed(loadSeed()));
 
 export function getState(): AppState {
   return state;
 }
 
 export function resetStore(): AppState {
-  state = clone(loadSeed());
+  state = clone(normalizeSeed(loadSeed()));
   return state;
 }
 

@@ -136,4 +136,4 @@ Optional: `VITE_API_BASE_URL` overrides the API host. Production builds use the 
 **Deploy**
 
 - **Frontend:** Vercel (repo root `vercel.json` builds the Vite workspace). Live: https://prototype-pagewell.vercel.app  
-- **Backend:** Railway, service root `backend`. Keep `ANTHROPIC_API_KEY` set. CORS allows local Vite origins and the exact production UI `https://prototype-pagewell.vercel.app` (no `*.vercel.app` wildcard).
+- **Backend:** Railway, service root `backend`. Keep `ANTHROPIC_API_KEY` set. CORS allows local Vite origins and the exact production UI `https://prototype-pagewell.vercel.app` (no `*.vercel.app` wildcard). After a backend change, deploy **latest `main`** (not “Redeploy” on an old build) until `GET /health` shows `"version":"pagewell-v1.5"`.

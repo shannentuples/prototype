@@ -56,7 +56,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "pagewell-backend",
-    version: "pagewell-v1.4",
+    version: "pagewell-v1.5",
     hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
   });
 });
@@ -65,7 +65,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "pagewell-backend",
-    version: "pagewell-v1.4",
+    version: "pagewell-v1.5",
     hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
   });
 });

@@ -43,6 +43,9 @@ export function resolvePageAccess(
   page: Page,
   grants: AccessGrant[] = getState().access,
 ): PageAccessLevel | "none" {
+  // Page authors always retain Full on their own pages (overrides space denials).
+  if (page.authorId === user.id) return "full";
+
   const matches = grants.filter(
     (grant) => grantAppliesToPage(grant, page) && subjectMatches(grant, user),
   );
