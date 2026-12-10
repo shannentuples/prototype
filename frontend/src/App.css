@@ -155,24 +155,30 @@ button.guide-pill[aria-expanded="true"] {
 
 .layout {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) minmax(280px, 340px);
   min-height: calc(100vh - 65px);
-  align-items: start;
+  align-items: stretch;
+  width: 100%;
+  overflow-x: clip;
 }
 
 .sidebar {
   padding: var(--space-2);
   background: #fff;
-  position: sticky;
-  top: 65px;
-  align-self: start;
-  max-height: calc(100vh - 65px);
-  overflow-y: auto;
+  box-sizing: border-box;
+  min-width: 0;
 }
 
 .pages-sidebar {
   border-right: 1px solid var(--line);
   background: var(--surface);
+  /* Paint gray for the full viewport column, not just content height */
+  min-height: calc(100vh - 65px);
+  position: sticky;
+  top: 65px;
+  max-height: calc(100vh - 65px);
+  overflow-y: auto;
+  align-self: stretch;
 }
 
 .review-sidebar {
@@ -180,8 +186,14 @@ button.guide-pill[aria-expanded="true"] {
   display: grid;
   gap: var(--space-2);
   align-content: start;
-  width: 340px;
+  width: auto;
+  min-width: 0;
   box-sizing: border-box;
+  position: sticky;
+  top: 65px;
+  max-height: calc(100vh - 65px);
+  overflow-y: auto;
+  align-self: start;
 }
 
 .sidebar-head,
@@ -657,9 +669,25 @@ button:disabled {
   overflow-y: auto;
 }
 
+/* Laptop widths: keep all three panes by narrowing rails */
+@media (max-width: 1280px) and (min-width: 1101px) {
+  .layout {
+    grid-template-columns: 180px minmax(0, 1fr) 300px;
+  }
+
+  .main {
+    padding: var(--space-3) var(--space-2) var(--space-4);
+  }
+}
+
+/* Below ~laptop: review sits under the document so it never clips off-screen */
 @media (max-width: 1100px) {
   .layout {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+
+  .pages-sidebar {
+    min-height: calc(100vh - 65px);
   }
 
   .review-sidebar {
@@ -667,6 +695,7 @@ button:disabled {
     width: auto;
     position: static;
     max-height: none;
+    overflow: visible;
     border-left: 0;
     border-top: 1px solid var(--line);
   }
@@ -683,6 +712,7 @@ button:disabled {
     border-left: 0;
     border-bottom: 1px solid var(--line);
     position: static;
+    min-height: 0;
     max-height: none;
     overflow: visible;
     width: auto;
