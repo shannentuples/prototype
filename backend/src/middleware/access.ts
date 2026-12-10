@@ -1,6 +1,6 @@
 /**
- * Per-IP rate limits for the public Pagewell demo.
- * No shared access code — abuse control is rate limiting + signed sessions.
+ * Per-IP rate limits for paid / abuse-prone paths only.
+ * Persona switching is intentionally generous so the product feels snappy.
  */
 import rateLimit from "express-rate-limit";
 
@@ -11,24 +11,24 @@ export const digestRateLimit = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: {
-    error: "Too many digest requests. Try again in a few minutes.",
+    error: "Digest limit reached. Try again in a few minutes.",
   },
 });
 
-/** Session mint / persona switch — stop rapid identity churn. */
+/** Session mint — keep loose; people reload and switch often. */
 export const sessionRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: 300,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Too many session requests. Slow down and try again." },
+  message: { error: "Session limit reached. Try again shortly." },
 });
 
-/** General Pagewell writes (edit, decide, request review, reset). */
+/** Mutating page actions only (not GETs or persona switch). */
 export const pagewellWriteRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 40,
+  max: 120,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Too many requests. Slow down and try again." },
+  message: { error: "Write limit reached. Try again shortly." },
 });

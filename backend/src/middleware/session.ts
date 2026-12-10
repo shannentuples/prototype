@@ -95,7 +95,7 @@ export const attachSessionUser: RequestHandler = (req, res, next) => {
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!token) {
     res.status(401).json({
-      error: "Missing demo session. Refresh the page to start one.",
+      error: "Missing session. Refresh the page to sign in again.",
     });
     return;
   }
@@ -105,7 +105,7 @@ export const attachSessionUser: RequestHandler = (req, res, next) => {
     next();
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Invalid demo session";
+      error instanceof Error ? error.message : "Invalid session";
     const status =
       error && typeof error === "object" && "status" in error
         ? Number((error as { status: number }).status) || 401

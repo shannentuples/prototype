@@ -1,7 +1,6 @@
 /**
  * Pagewell API client.
- * Auth: server-minted Bearer session (user switcher re-mints via /session/switch).
- * No shared access code — public demo relies on per-IP rate limits.
+ * Auth: server-minted Bearer session (workspace user switch remints via /session/switch).
  */
 import type {
   AuditEvent,
@@ -307,8 +306,8 @@ export async function rateDigest(
   return readJson(response);
 }
 
-export async function resetDemo(): Promise<unknown> {
-  const response = await fetch(apiUrl("/api/demo/reset"), {
+export async function resetWorkspace(): Promise<unknown> {
+  const response = await fetch(apiUrl("/api/workspace/reset"), {
     method: "POST",
     headers: headers(true),
     body: "{}",

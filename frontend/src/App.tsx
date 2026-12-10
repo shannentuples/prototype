@@ -14,12 +14,11 @@ import {
   fetchPageDetail,
   fetchWorkspace,
   generateDigest,
-  getApiBaseLabel,
   getDigestGateState,
   getSessionToken,
   rateDigest,
   requestReview,
-  resetDemo,
+  resetWorkspace,
   switchSession,
 } from "./api";
 import type {
@@ -124,7 +123,7 @@ function App() {
       .then(() => setReady(true))
       .catch((err) => {
         clearSession();
-        handleApiFailure(err, "Could not start demo session");
+        handleApiFailure(err, "Could not start session");
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -237,7 +236,7 @@ function App() {
   async function onReset() {
     setBusy("reset");
     try {
-      await resetDemo();
+      await resetWorkspace();
       await loadWorkspace();
       await loadDetail();
       setDigest(null);
@@ -263,7 +262,7 @@ function App() {
             </p>
           </>
         ) : (
-          <p className="meta">Starting demo session…</p>
+          <p className="meta">Signing in…</p>
         )}
       </div>
     );
@@ -282,7 +281,7 @@ function App() {
         </div>
 
         <label className="user-switcher">
-          <span>View as</span>
+          <span>Signed in as</span>
           <select
             value={userId}
             onChange={(event) => {
@@ -305,7 +304,7 @@ function App() {
             <h2>Pages</h2>
             {viewer?.role === "admin" ? (
               <button type="button" className="linkish" onClick={onReset}>
-                Reset demo data
+                Reset workspace
               </button>
             ) : null}
           </div>
@@ -327,10 +326,9 @@ function App() {
               </li>
             ))}
           </ul>
-          <p className="meta">API: {getApiBaseLabel()}</p>
           {viewer ? (
             <p className="meta">
-              Signed in demo identity: {viewer.title} · {viewer.role}
+              {viewer.title} · {viewer.role.replace("_", " ")}
             </p>
           ) : null}
         </aside>
@@ -533,7 +531,7 @@ function App() {
                     </form>
                   ) : (
                     <p className="meta">
-                      Only authors/admins can request review in this demo.
+                      Only authors and admins can request review.
                     </p>
                   )}
                 </section>
@@ -578,14 +576,10 @@ function App() {
                       : `Digest cooling down (${Math.ceil(digestGate.retryAfterMs / 1000)}s)`}
                   </button>
                 </div>
-                <p className="disclaimer">
-                  Digest uses a <strong>real</strong> Claude call, capped in this
-                  browser to 4 per hour with a 90s cooldown. Comments are
-                  permission-filtered on the backend before the model sees them.
-                  The AI never approves or recommends approval.
-                </p>
                 <p className="meta">
-                  Remaining digests this hour: {digestGate.remainingThisHour}
+                  Groups duplicates and conflicts from comments you can see.
+                  Never approves on its own · {digestGate.remainingThisHour}{" "}
+                  remaining this hour
                 </p>
                 {digest ? (
                   <>
@@ -634,18 +628,18 @@ function App() {
                   </>
                 ) : (
                   <p className="meta">
-                    Switch to Casey (view-only) and generate a digest to demo
-                    permission filtering.
+                    No digest yet. Switch to a view-only account like Casey to
+                    see permission filtering on comments.
                   </p>
                 )}
               </section>
 
               <div className="columns">
                 <section className="panel">
-                  <h2>Mock Slack reminders</h2>
+                  <h2>Slack reminders</h2>
                   <p className="meta">
-                    MOCKED — messages that would be sent to pending/overdue
-                    reviewers.
+                    Pending and overdue reviewers get a Slack nudge on the due
+                    date.
                   </p>
                   {detail.slackReminders.length === 0 ? (
                     <p className="meta">No pending/overdue reviewers.</p>

@@ -69,10 +69,9 @@ pagewellRouter.post("/session", sessionRateLimit, (req, res) => {
 
 // Authenticated Pagewell routes (Bearer session required).
 pagewellRouter.use(attachSessionUser);
-pagewellRouter.use(pagewellWriteRateLimit);
 
-/** Switch persona: requires a valid session. */
-pagewellRouter.post("/session/switch", sessionRateLimit, (req, res) => {
+/** Switch persona: requires a valid session. Not counted as a write. */
+pagewellRouter.post("/session/switch", (req, res) => {
   try {
     const userId =
       typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
@@ -103,12 +102,27 @@ pagewellRouter.get("/workspace", (_req, res) => {
   });
 });
 
-/** Reset is admin-only and requires a valid session. */
-pagewellRouter.post("/demo/reset", (req, res) => {
+/** Reset workspace data — admin-only. */
+pagewellRouter.post("/workspace/reset", pagewellWriteRateLimit, (req, res) => {
   try {
     const viewer = requireUser(req.userId!);
     if (viewer.role !== "admin") {
-      res.status(403).json({ error: "Only the admin demo user can reset data." });
+      res.status(403).json({ error: "Only admins can reset workspace data." });
+      return;
+    }
+    const state = resetStore();
+    res.json({ ok: true, pages: state.pages.length, users: state.users.length });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
+/** Back-compat alias for older clients. */
+pagewellRouter.post("/demo/reset", pagewellWriteRateLimit, (req, res) => {
+  try {
+    const viewer = requireUser(req.userId!);
+    if (viewer.role !== "admin") {
+      res.status(403).json({ error: "Only admins can reset workspace data." });
       return;
     }
     const state = resetStore();
@@ -167,7 +181,10 @@ pagewellRouter.get("/pages/:pageId", (req, res) => {
   });
 });
 
-pagewellRouter.post("/pages/:pageId/request-review", (req, res) => {
+pagewellRouter.post(
+  "/pages/:pageId/request-review",
+  pagewellWriteRateLimit,
+  (req, res) => {
   try {
     const viewer = requireUser(req.userId!);
     if (!canRequestReview(viewer)) {
@@ -204,7 +221,10 @@ pagewellRouter.post("/pages/:pageId/request-review", (req, res) => {
   }
 });
 
-pagewellRouter.post("/pages/:pageId/decide", (req, res) => {
+pagewellRouter.post(
+  "/pages/:pageId/decide",
+  pagewellWriteRateLimit,
+  (req, res) => {
   try {
     const viewer = requireUser(req.userId!);
     if (!canReview(viewer)) {
@@ -230,9 +250,13 @@ pagewellRouter.post("/pages/:pageId/decide", (req, res) => {
   } catch (error) {
     sendError(res, error);
   }
-});
+},
+);
 
-pagewellRouter.post("/pages/:pageId/edit", (req, res) => {
+pagewellRouter.post(
+  "/pages/:pageId/edit",
+  pagewellWriteRateLimit,
+  (req, res) => {
   try {
     const viewer = requireUser(req.userId!);
     if (!canEditPage(viewer)) {
@@ -257,7 +281,8 @@ pagewellRouter.post("/pages/:pageId/edit", (req, res) => {
   } catch (error) {
     sendError(res, error);
   }
-});
+},
+);
 
 pagewellRouter.get("/pages/:pageId/audit", (req, res) => {
   const viewer = requireUser(req.userId!);
