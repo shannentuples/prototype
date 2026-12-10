@@ -101,13 +101,26 @@ function App() {
   }
 
   useEffect(() => {
+    // Fail closed: until /api/access answers, require unlock in production builds.
+    if (import.meta.env.PROD) {
+      setAccessRequired(true);
+      if (!getAccessCode()) setUnlocked(false);
+    }
+
     fetchAccessStatus()
       .then((status) => {
         setAccessRequired(status.accessRequired);
-        if (!status.accessRequired) setUnlocked(true);
+        if (!status.accessRequired) {
+          setUnlocked(true);
+          return;
+        }
+        // Access is required — only unlock if a code is already stored.
+        setUnlocked(Boolean(getAccessCode()));
       })
       .catch(() => {
-        // If /access fails, still try workspace (local proxy may be down).
+        // Network/access probe failed: do not open the app without a code.
+        setAccessRequired(true);
+        if (!getAccessCode()) setUnlocked(false);
       });
   }, []);
 
