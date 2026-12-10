@@ -664,6 +664,23 @@ button:disabled {
   border-top: 1px solid var(--line);
 }
 
+.digest-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  box-shadow: none;
+}
+
+.digest-disclaimer {
+  color: var(--ink);
+  background: var(--brand-soft);
+  border: 1px solid #d7ebe6;
+  border-radius: 8px;
+  padding: 8px 10px;
+  line-height: 1.4;
+}
+
 .digest-section .digest-list {
   max-height: 280px;
   overflow-y: auto;

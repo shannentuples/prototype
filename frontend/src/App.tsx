@@ -610,6 +610,82 @@ function App() {
                 </div>
               ) : null}
 
+              <section className="review-section digest-section digest-card">
+                <div className="row-between">
+                  <h3>AI feedback digest</h3>
+                  <button
+                    type="button"
+                    onClick={() => void onDigest()}
+                    disabled={busy !== null}
+                  >
+                    Generate
+                  </button>
+                </div>
+                <p className="disclaimer digest-disclaimer" role="note">
+                  {digest?.digest.disclaimer ??
+                    "AI-generated feedback digest for navigation only. It does not approve documents or recommend approval. Always read the source comments."}
+                </p>
+                <p className="meta">
+                  Groups duplicates and conflicts across all comments on this
+                  page.
+                </p>
+                {digest ? (
+                  <>
+                    <p className="meta">
+                      Read {digest.digest.commentCountSent} comments ·{" "}
+                      {digest.digest.model}
+                    </p>
+                    <p className="meta">
+                      {digestConflictCount > 0
+                        ? `${digestConflictCount} conflict${digestConflictCount === 1 ? "" : "s"} flagged`
+                        : "No conflicts detected"}
+                    </p>
+                    <ul className="digest-list">
+                      {digest.digest.items.map((item, index) => (
+                        <li key={`${item.kind}-${index}`}>
+                          <span className={`badge kind-${item.kind}`}>
+                            {item.kind.replace("_", " ")}
+                          </span>
+                          <p>{item.summary}</p>
+                          <p className="meta">
+                            Sources:{" "}
+                            {item.commentIds.length
+                              ? item.commentIds.map((id) => (
+                                  <a key={id} href={`#${id}`}>
+                                    {id}{" "}
+                                  </a>
+                                ))
+                              : "(none linked)"}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => pageId && void rateDigest(pageId, "up")}
+                      >
+                        Helpful
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() =>
+                          pageId && void rateDigest(pageId, "down")
+                        }
+                      >
+                        Not helpful
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="meta">
+                    No digest yet. Generate one to summarize feedback.
+                  </p>
+                )}
+              </section>
+
               <section className="review-section">
                 <h3>Reviewer tracker</h3>
                 {!detail.review ? (
@@ -763,77 +839,6 @@ function App() {
                   <p className="meta">
                     Only authors and admins can request review.
                   </p>
-                )}
-              </section>
-
-              <section className="review-section digest-section">
-                <div className="row-between">
-                  <h3>AI feedback digest</h3>
-                  <button
-                    type="button"
-                    onClick={() => void onDigest()}
-                    disabled={busy !== null}
-                  >
-                    Generate
-                  </button>
-                </div>
-                <p className="meta">
-                  Groups duplicates and conflicts across all comments on this
-                  page. Uses Claude; never approves on its own.
-                </p>
-                {digest ? (
-                  <>
-                    <p className="meta">
-                      Read {digest.digest.commentCountSent} comments ·{" "}
-                      {digest.digest.model}
-                    </p>
-                    <p className="meta">
-                      {digestConflictCount > 0
-                        ? `${digestConflictCount} conflict${digestConflictCount === 1 ? "" : "s"} flagged`
-                        : "No conflicts detected"}
-                    </p>
-                    <p className="disclaimer">{digest.digest.disclaimer}</p>
-                    <ul className="digest-list">
-                      {digest.digest.items.map((item, index) => (
-                        <li key={`${item.kind}-${index}`}>
-                          <span className={`badge kind-${item.kind}`}>
-                            {item.kind.replace("_", " ")}
-                          </span>
-                          <p>{item.summary}</p>
-                          <p className="meta">
-                            Sources:{" "}
-                            {item.commentIds.length
-                              ? item.commentIds.map((id) => (
-                                  <a key={id} href={`#${id}`}>
-                                    {id}{" "}
-                                  </a>
-                                ))
-                              : "(none linked)"}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="row-actions">
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() => pageId && void rateDigest(pageId, "up")}
-                      >
-                        Helpful
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() =>
-                          pageId && void rateDigest(pageId, "down")
-                        }
-                      >
-                        Not helpful
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <p className="meta">No digest yet. Generate one to summarize feedback.</p>
                 )}
               </section>
             </>
