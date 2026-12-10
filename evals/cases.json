@@ -12,6 +12,23 @@
     "expectStatus": 200
   },
   {
+    "id": "maya-workspace-sees-irp",
+    "type": "workspace",
+    "description": "Maya can see Incident Response Playbook in the page list",
+    "userId": "u_maya",
+    "expectStatus": 200,
+    "expectPageIds": ["page_isp", "page_vrp", "page_rwp", "page_irp"],
+    "expectMissingPageIds": []
+  },
+  {
+    "id": "maya-irp-page-ok",
+    "type": "page",
+    "description": "Maya can open Incident Response Playbook",
+    "userId": "u_maya",
+    "pageId": "page_irp",
+    "expectStatus": 200
+  },
+  {
     "id": "casey-workspace-hides-irp",
     "type": "workspace",
     "description": "Casey sees Company Policies pages only; IRP counted as hidden",
@@ -20,6 +37,14 @@
     "expectHiddenMin": 1,
     "expectPageIds": ["page_isp", "page_vrp", "page_rwp"],
     "expectMissingPageIds": ["page_irp"]
+  },
+  {
+    "id": "casey-irp-forbidden",
+    "type": "page",
+    "description": "Casey gets 403 opening Incident Response Playbook",
+    "userId": "u_casey",
+    "pageId": "page_irp",
+    "expectStatus": 403
   },
   {
     "id": "casey-irp-digest-forbidden",

@@ -109,7 +109,7 @@
       "changedSinceApproval": false,
       "activeReviewId": null,
       "spaceId": "space_security",
-      "authorId": "u_sam"
+      "authorId": "u_maya"
     }
   ],
   "versions": [
@@ -819,6 +819,18 @@
       }
     },
     {
+      "id": "acl_sec_maya",
+      "level": "edit",
+      "scope": {
+        "type": "space",
+        "spaceId": "space_security"
+      },
+      "subject": {
+        "type": "user",
+        "userId": "u_maya"
+      }
+    },
+    {
       "id": "acl_irp_author",
       "level": "full",
       "scope": {
@@ -827,7 +839,7 @@
       },
       "subject": {
         "type": "user",
-        "userId": "u_sam"
+        "userId": "u_maya"
       }
     }
   ]

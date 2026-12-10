@@ -7,7 +7,7 @@
 
 ## The problem
 
-Policy reviews stall when feedback is scattered, conflicting, or hard to prove later. Teams need a clear record of who signed off on which version — and who was blocked from sensitive pages.
+Policy reviews stall when feedback is scattered, conflicting, or hard to prove later. Teams need a clear record of who signed off on which version.
 
 **Who it’s for:** Business-plan teams that need provable sign-off on internal policies (Legal, Security, Ops, authors).
 
@@ -63,7 +63,7 @@ npm run evals:smoke    # health, session, ACL smoke checks
 | Suite | Result |
 | --- | --- |
 | `npm run evals` (digest) | **19 / 20 checks passed — 95%** (1 non-deterministic miss on a Vendor Risk conflict grouping) |
-| `npm run evals:smoke` | **4 / 4 passed** |
+| `npm run evals:smoke` | **7 / 7 passed** |
 
 Claude output varies; occasional misses on conflict/duplicate grouping are expected.
 
@@ -76,11 +76,11 @@ Sharing is **workspace / space / page** level (not per-comment):
 | Level | Can do |
 | --- | --- |
 | **View** | Open page, read all comments, generate digest |
-| **Comment** | View + reserved for future comment writes |
+| **Comment** | View + add and reply to comments. |
 | **Edit** | Edit content, request review |
 | **Full** | Edit + admin-style control on that page |
 
-Backend checks access **before** any Claude call. No access → **403**, no Claude call. Seed: Casey has View on Company Policies pages; Incident Response Playbook (Security space) is hidden from her.
+Backend checks access **before** any Claude call. No access → **403**, no Claude call. Seed: Maya (author) has Edit on the Security space and Full on *Incident Response Playbook*; Casey has View on Company Policies only — IRP stays hidden and returns 403 for her.
 
 ---
 
@@ -136,4 +136,4 @@ Optional: `VITE_API_BASE_URL` overrides the API host. Production builds use the 
 **Deploy**
 
 - **Frontend:** Vercel (repo root `vercel.json` builds the Vite workspace). Live: https://prototype-pagewell.vercel.app  
-- **Backend:** Railway, service root `backend`. Keep `ANTHROPIC_API_KEY` set. CORS allows local Vite origins and `https://*.vercel.app`.
+- **Backend:** Railway, service root `backend`. Keep `ANTHROPIC_API_KEY` set. CORS allows local Vite origins and the exact production UI `https://prototype-pagewell.vercel.app` (no `*.vercel.app` wildcard).

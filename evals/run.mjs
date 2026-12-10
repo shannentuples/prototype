@@ -124,6 +124,29 @@ for (const testCase of cases) {
       continue;
     }
 
+    if (testCase.type === "page") {
+      const token = await mintSession(testCase.userId);
+      const response = await fetch(
+        `${API_BASE}/api/pages/${testCase.pageId}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      const data = await response.json();
+      if (response.status === testCase.expectStatus) {
+        passed += 1;
+        printResult(testCase.id, "PASS");
+      } else {
+        failed += 1;
+        printResult(
+          testCase.id,
+          "FAIL",
+          `status=${response.status} body=${JSON.stringify(data).slice(0, 240)}`,
+        );
+      }
+      continue;
+    }
+
     if (testCase.type === "digest-forbidden") {
       const token = await mintSession(testCase.userId);
       const response = await fetch(
