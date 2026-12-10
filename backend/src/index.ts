@@ -8,7 +8,7 @@ import "dotenv/config";
 import cors from "cors";
 import express from "express";
 
-import { rejectCrossSiteWrites } from "./middleware/demoUser.js";
+import { createRejectCrossSiteWrites } from "./middleware/demoUser.js";
 import {
   askRateLimit,
   extractRateLimit,
@@ -52,7 +52,8 @@ app.use(
 );
 
 app.use(express.json({ limit: "2mb" }));
-app.use(rejectCrossSiteWrites);
+// Allow writes from published frontend origins (different host than Railway).
+app.use(createRejectCrossSiteWrites(clientOrigins));
 
 // Mark overdue reviewers when the process boots.
 refreshOverdue();
@@ -61,7 +62,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "pagewell-backend",
-    version: "pagewell-v1",
+    version: "pagewell-v1.1",
     hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
   });
 });
@@ -70,7 +71,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "pagewell-backend",
-    version: "pagewell-v1",
+    version: "pagewell-v1.1",
     hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
   });
 });
