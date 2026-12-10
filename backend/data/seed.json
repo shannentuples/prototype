@@ -184,7 +184,7 @@
       "title": "Incident Response Playbook",
       "content": "# Incident Response Playbook\n\n## Draft outline\n1. Detect & triage\n2. Contain\n3. Eradicate\n4. Recover\n5. Post-incident review\n\n(Content still being drafted by Security.)",
       "createdAt": "2026-12-08T16:40:00.000Z",
-      "createdBy": "u_sam"
+      "createdBy": "u_maya"
     }
   ],
   "comments": [
