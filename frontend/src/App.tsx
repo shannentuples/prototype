@@ -15,6 +15,7 @@ import {
   fetchWorkspace,
   generateDigest,
   getApiBaseLabel,
+  getDigestGateState,
   getSessionToken,
   rateDigest,
   requestReview,
@@ -45,6 +46,7 @@ function App() {
   const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [adminAudit, setAdminAudit] = useState<AuditEvent[] | null>(null);
   const [digest, setDigest] = useState<DigestResponse | null>(null);
+  const [digestGateTick, setDigestGateTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -61,6 +63,18 @@ function App() {
     () => users.find((u) => u.id === userId) ?? null,
     [users, userId],
   );
+  const digestGate = useMemo(
+    () => getDigestGateState(),
+    [digestGateTick],
+  );
+
+  useEffect(() => {
+    if (digestGate.allowed) return;
+    const timer = window.setTimeout(() => {
+      setDigestGateTick((value) => value + 1);
+    }, Math.min(Math.max(digestGate.retryAfterMs, 1000), 15_000));
+    return () => window.clearTimeout(timer);
+  }, [digestGate.allowed, digestGate.retryAfterMs]);
 
   async function loadWorkspace() {
     const data = await fetchWorkspace();
@@ -200,11 +214,19 @@ function App() {
 
   async function onDigest() {
     if (!pageId) return;
+    const gate = getDigestGateState();
+    if (!gate.allowed) {
+      setError(
+        `Digest cooldown active — try again in about ${Math.ceil(gate.retryAfterMs / 1000)}s (${gate.remainingThisHour} left this hour).`,
+      );
+      return;
+    }
     setBusy("digest");
     setError(null);
     try {
       const result = await generateDigest(pageId);
       setDigest(result);
+      setDigestGateTick((value) => value + 1);
     } catch (err) {
       handleApiFailure(err, "Digest failed");
     } finally {
@@ -548,16 +570,22 @@ function App() {
                   <h2>AI feedback digest</h2>
                   <button
                     type="button"
-                    onClick={onDigest}
-                    disabled={busy !== null}
+                    onClick={() => void onDigest()}
+                    disabled={busy !== null || !digestGate.allowed}
                   >
-                    Generate digest (Claude)
+                    {digestGate.allowed
+                      ? "Generate digest (Claude)"
+                      : `Digest cooling down (${Math.ceil(digestGate.retryAfterMs / 1000)}s)`}
                   </button>
                 </div>
                 <p className="disclaimer">
-                  Digest uses a <strong>real</strong> Claude call. Comments are
+                  Digest uses a <strong>real</strong> Claude call, capped in this
+                  browser to 4 per hour with a 90s cooldown. Comments are
                   permission-filtered on the backend before the model sees them.
                   The AI never approves or recommends approval.
+                </p>
+                <p className="meta">
+                  Remaining digests this hour: {digestGate.remainingThisHour}
                 </p>
                 {digest ? (
                   <>

@@ -7,7 +7,7 @@ import rateLimit from "express-rate-limit";
 /** Tight limit on Claude digests — paid path. */
 export const digestRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  max: 3,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
