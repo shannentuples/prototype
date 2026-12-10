@@ -4,14 +4,28 @@
  */
 import rateLimit from "express-rate-limit";
 
-/** Tight limit on Claude digests — paid path. */
+function formatRetryWhen(resetTime: Date | undefined): string {
+  if (!resetTime) return "in about an hour";
+  const ms = resetTime.getTime() - Date.now();
+  if (ms <= 0) return "shortly";
+  const minutes = Math.max(1, Math.ceil(ms / 60_000));
+  if (minutes === 1) return "in about 1 minute";
+  if (minutes < 60) return `in about ${minutes} minutes`;
+  const hours = Math.ceil(minutes / 60);
+  return hours === 1 ? "in about 1 hour" : `in about ${hours} hours`;
+}
+
+/** Claude digests — ~30/hour per IP for a shared demo. */
 export const digestRateLimit = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 2,
+  windowMs: 60 * 60 * 1000,
+  max: 30,
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    error: "Digest limit reached. Try again in a few minutes.",
+  handler(req, res, _next, options) {
+    const when = formatRetryWhen(req.rateLimit?.resetTime);
+    res.status(options.statusCode).json({
+      error: `Digest limit reached for this network (30 per hour). This keeps Claude API cost under control for the shared workspace. You can try again ${when}.`,
+    });
   },
 });
 
