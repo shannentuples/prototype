@@ -129,12 +129,13 @@ textarea {
   gap: 0.45rem;
 }
 
-.page-link {
+/* Must beat the global `button { color: #fff; background: brand }` rule. */
+button.page-link {
   width: 100%;
   text-align: left;
   border: 1px solid transparent;
-  background: transparent;
-  color: var(--ink);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink) !important;
   border-radius: 12px;
   padding: 0.7rem 0.75rem;
   display: grid;
@@ -142,17 +143,17 @@ textarea {
   cursor: pointer;
 }
 
-.page-link:hover,
-.page-link.active {
+button.page-link:hover,
+button.page-link.active {
   background: var(--panel);
   border-color: var(--line);
-  color: var(--ink);
+  color: var(--ink) !important;
 }
 
-.page-title {
+button.page-link .page-title {
   font-weight: 600;
   line-height: 1.25;
-  color: inherit;
+  color: var(--ink);
 }
 
 .main {
