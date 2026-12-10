@@ -1,195 +1,142 @@
-# Interview AI Starter
+# Pagewell — Review & Approvals (V1)
 
-Standalone foundation for a timed AI prototyping interview (separate from other portfolio apps). Stack: React + Vite on Grok Build (`*.apps.grok.bot`), Express + TypeScript on Railway, Claude called only from the backend.
+Take-home style prototype on top of the interview starter: **React + Vite** frontend (Grok Build), **Express + TypeScript** backend (Railway), **Claude** for an AI feedback digest.
 
-This repo is intentionally thin. It gives you working upload → extract, prompt → Claude, health checks, evals, and deploy wiring — not product features. When the interview prompt arrives, extend these endpoints and the single frontend page.
+**Product (fictional):** Pagewell — docs/wiki SaaS.  
+**Feature:** Review & Approvals for internal policy documents (policy sign-off).  
+**Workspace seed:** Brightline Insurance (Business plan).
 
-**Live demo:** https://prototype.apps.grok.bot  
-**API:** Railway service (public URL baked into the production frontend).
+**Live UI:** https://prototype.apps.grok.bot  
+**API:** Railway (`frontend/src/api.ts` points production at your Railway host).
 
-## Problem
+---
 
-_(Fill in once you receive the interview prompt.)_
+## What is REAL vs MOCKED
 
-What user or business problem are you solving? What constraint makes this hard without AI?
+| Piece | Real / Mocked |
+| --- | --- |
+| Users, pages, versions, comments, reviews | **MOCKED** JSON seed (`backend/data/seed.json`), in-memory store |
+| Request review / approve / edit / audit | **REAL** app logic on the Express API (not a hard-coded UI fake) |
+| Permissions on comments + digest inputs | **REAL** backend filtering by role |
+| AI feedback digest | **REAL** Claude API call (`POST /api/pages/:id/digest`) |
+| Slack reminders panel | **MOCKED** strings generated from pending/overdue reviewers |
+| Auth | **MOCKED** via header `X-User-Id` + user switcher (not SSO) |
+| Database | **None** — process memory; `POST /api/demo/reset` reloads seed |
 
-## Solution
+---
 
-_(Fill in once you receive the interview prompt.)_
+## Demo script (step by step)
 
-One paragraph on the end-to-end product: input → AI step(s) → output a human can trust.
+1. Open the app (local `http://127.0.0.1:5173` or the Grok Build URL).
+2. Confirm header brand **Pagewell** and workspace **Brightline Insurance**.
+3. **User switcher → Maya Chen (author).** Open *Information Security Policy v3*.
+4. Note the **Changed since approval** banner (v3 edited after v2 was approved).
+5. Scroll **Reviewer tracker** — mixed pending / approved / changes requested; due date may show **overdue**.
+6. Open **Request review**, pick Legal + Security + Ops, due date, rule **All must approve**, submit.
+7. Switch to **Jordan Blake (Legal reviewer)** → **Request changes** or **Approve this version**.
+8. Switch back to Maya → **Edit page**, change retention wording, save → review clears, banner/status update (system-set status).
+9. Open **AI feedback digest** → **Generate digest**. Confirm duplicate groups + conflicts cite comment IDs.
+10. Switch to **Casey Nguyen (view-only)** → generate digest again. Fewer comments; reviewer-only threads hidden (permissions demo).
+11. Switch to **Alex Rivera (admin)** → see **Admin audit (all pages)**.
+12. Check **Mock Slack reminders** on a page with pending/overdue reviewers.
+13. Optional: **Reset demo data** in the sidebar to reload the seed.
 
-## How it works (architecture)
-
-```
-┌────────────────┐        ┌────────────────────┐        ┌─────────────┐
-│   Frontend     │───────▶│      Backend       │───────▶│   Claude    │
-│ React + Vite   │  HTTP  │ Express + TypeScript│  API   │ (Anthropic) │
-│ (Grok Build)   │◀───────│     (Railway)      │◀───────│             │
-└────────────────┘        └────────────────────┘        └─────────────┘
-```
-
-- **`/frontend`** — React + TypeScript SPA (Vite). File upload, prompt box, results panel. Talks only to your API (never to Anthropic directly). Published via Grok Build to `https://prototype.apps.grok.bot`.
-- **`/backend`** — Express + TypeScript. Routes:
-  - `GET /health` (and `GET /api/health`) — liveness + whether `ANTHROPIC_API_KEY` is loaded
-  - `POST /api/ask` — `{ prompt }` → Claude text answer (PDF text is embedded in the prompt by the UI)
-  - `POST /api/extract-pdf` — multipart field `file` → extracted PDF text
-- **Claude** — `@anthropic-ai/sdk` on the server only. Key stays in env vars.
-- **`/evals`** — tiny scripted checks against the live API (`npm run evals`).
-
-Locally, Vite proxies `/api` (and `/health`) to `http://localhost:4000`.
-
-## AI approach and evals
-
-_(Expand for the real prompt.)_
-
-Current foundation approach:
-
-1. Keep the model call behind `/api/ask` so the browser never sees the key.
-2. Keep PDF parsing behind `/api/extract-pdf` so you can later add size limits, malware checks, or chunking in one place.
-3. Run a small eval suite early so regressions are obvious while you iterate under time pressure.
-
-```bash
-# Backend must already be running on :4000
-npm run evals
-```
-
-Cases live in `evals/cases.json`. Claude-dependent cases are skipped if the key is missing.
-
-## Permissions / data access
-
-- **Anthropic API key** — server-only (`ANTHROPIC_API_KEY`). Never prefix with `VITE_`.
-- **Uploaded PDFs** — processed in memory on the backend for this starter; nothing is written to disk or a database yet. The UI notes that prompts/PDFs go to your backend (and may reach Anthropic).
-- **CORS** — backend `CLIENT_ORIGIN` allowlist (localhost + `https://prototype.apps.grok.bot`).
-- **Rate limits** — per-IP limits on Ask and PDF extract.
-- **Optional token** — if you set `INTERVIEW_API_TOKEN` on the server, Ask/Extract require a Bearer token (off by default for the demo).
-- **Frontend config** — production builds default to your Railway URL in code (public host). Grok Build strips `.env.production`, so do not rely on env files for the published app. Locally the Vite proxy works with an empty base URL.
-
-_(Add any third-party systems the interview prompt requires.)_
-
-## Tradeoffs
-
-- **Simple Express monolith vs. serverless functions** — one long-lived Node service on Railway is easier to reason about for PDF + Claude during an interview.
-- **In-memory PDF parse vs. object storage** — fine for demos; not durable or multi-instance safe.
-- **Rate limits vs. full user auth** — slows casual abuse of Claude spend; not multi-tenant isolation.
-- **Single-page UI** — easy to explain; split into routes/components once the product shape is clear.
-
-## What I'd do next
-
-_(Rewrite for the real prompt. Starter ideas:)_
-
-- Add authentication and per-user isolation if documents are sensitive.
-- Chunk long PDF text before sending to Claude; add citations back to page numbers.
-- Persist runs + eval results so you can show improvement over the session.
-- Stream Claude tokens to the UI for a snappier demo.
-- Replace the shared demo token with per-user auth if real documents are involved.
+---
 
 ## How to run locally
 
-### 1. Install
-
 ```bash
 npm install
-cp backend/.env.example backend/.env
-# put your Anthropic key in backend/.env
+cp backend/.env.example backend/.env   # set ANTHROPIC_API_KEY
+npm run dev                            # backend :4000 + frontend :5173
 ```
-
-### 2. Run both apps
-
-```bash
-npm run dev:backend   # http://localhost:4000
-npm run dev:frontend  # http://localhost:5173
-```
-
-Or from the root: `npm run dev` (starts both).
-
-### 3. Smoke test
 
 ```bash
 curl http://localhost:4000/health
-npm run evals
-```
-
-Open http://localhost:5173 — upload `evals/fixtures/hello.pdf`, then send a short prompt.
-
----
-
-## Deploy walkthrough (GitHub → Railway → Grok Build)
-
-Do these in order. Backend first, so the frontend has a URL to call.
-
-### A. Push to GitHub
-
-1. Create a new empty GitHub repo (no README/license if this folder already has them).
-2. From this project root:
-
-```bash
-git status
-git add .
-git commit -m "Interview AI starter: Vite frontend + Express backend foundation"
-git branch -M main
-git remote add origin https://github.com/<you>/<repo>.git   # if not already set
-git push -u origin main
-```
-
-3. Confirm `frontend/`, `backend/`, `evals/`, and `README.md` are on GitHub.
-4. Confirm `.env` files are **not** on GitHub (only `*.example`).
-
-### B. Deploy backend to Railway
-
-1. Go to [Railway](https://railway.app) → **New Project** → **Deploy from GitHub repo** → select this repo.
-2. **Important:** open the service → **Settings** → set **Root Directory** to `backend` (not the repo root).  
-   If Root Directory stays `/`, Railpack looks at the npm workspaces root and fails with “no start command”.
-3. With Root Directory = `backend`, Railway should pick up:
-   - Build: `npm install && npm run build`
-   - Start: `npm start`  
-   (There is also a root `railway.toml` / `backend/Dockerfile` fallback for Node 22 + pdf2json.)
-4. Variables → add:
-   - `ANTHROPIC_API_KEY` = your key
-   - `CLIENT_ORIGIN` = `http://localhost:5173,http://127.0.0.1:5173,https://prototype.apps.grok.bot`
-   - `ANTHROPIC_MODEL` (optional)
-   - `INTERVIEW_API_TOKEN` (optional — only if you want Bearer auth on Ask/Extract)
-5. Generate a public domain (Railway → Settings → Networking → Generate Domain).
-6. Copy the HTTPS URL, e.g. `https://your-service.up.railway.app`.
-7. Align the domain **target port** with the process `PORT` (listen on `0.0.0.0`).
-8. Verify:
-
-```bash
-curl https://YOUR-RAILWAY-URL/health
-```
-
-You should see `{"ok":true,...}`.
-
-### C. Publish frontend on Grok Build
-
-1. From the Cloud Agent / Grok Build chat for this project, publish the **`frontend`** folder (not the monorepo root).
-2. Confirm the publish when prompted (or rely on Auto-Publish if it is enabled).
-3. Open the live app, e.g. `https://prototype.apps.grok.bot`.
-4. Production builds call Railway via the API base URL in `frontend/src/api.ts` (Grok Build does not ship `.env.production`).
-
-### D. Connect CORS
-
-1. Railway → Variables → ensure `CLIENT_ORIGIN` includes `https://prototype.apps.grok.bot` (and localhost for local UI).
-2. Redeploy Railway after env changes.
-3. Open the Grok Build URL → upload a PDF → ask a question about it → confirm Results use the document.
-4. If the browser blocks the request, check DevTools → Network (usually CORS).
-
-### E. Optional: git-based Railway deploys
-
-If Railway is GitHub-connected, pushes to `main` can auto-redeploy the backend. If not, deploy manually from your machine with the Railway CLI when needed:
-
-```bash
-# from repo root, with Railway CLI logged in
-railway up backend --path-as-root
+npm run evals          # legacy health/ask/extract smoke tests
+npm run evals:digest   # AI digest labeled scoring (needs Claude key)
 ```
 
 ---
 
-## Repo map
+## Architecture
 
-```text
-frontend/          Vite + React UI (published on Grok Build)
-backend/           Express API on Railway (Claude + PDF extract)
-evals/             pass/fail checks against the API
-README.md          this file
 ```
+Browser (Pagewell UI)
+   │  X-User-Id (demo switcher)
+   ▼
+Express (/api/…)  ──► in-memory store (from seed.json)
+   │
+   ├─ permissions.filterCommentsForUser()
+   └─ Claude (digest only; never auto-approves)
+```
+
+### Key backend files
+
+- `backend/data/seed.json` — Brightline dummy workspace
+- `backend/src/store.ts` — mutations, status recompute, Slack mock lines
+- `backend/src/permissions.ts` — comment visibility by role
+- `backend/src/services/digest.ts` — Claude prompt + JSON parse
+- `backend/src/routes/pagewell.ts` — REST API
+
+### Key frontend files
+
+- `frontend/src/App.tsx` — full clickable flows
+- `frontend/src/api.ts` — API client + Railway production base URL
+
+### Useful API routes
+
+- `GET /api/workspace` — workspace, users, pages
+- `GET /api/pages/:id` — page detail for current user
+- `POST /api/pages/:id/request-review`
+- `POST /api/pages/:id/decide` — `{ decision: "approved" | "changes_requested" }`
+- `POST /api/pages/:id/edit` — new version; restarts review
+- `POST /api/pages/:id/digest` — Claude digest on **visible** comments only
+- `GET /api/admin/audit` — admin only
+- `POST /api/demo/reset`
+
+Page **status is never set by the client**; `recomputePageStatus()` owns it.
+
+---
+
+## Permissions
+
+Comment `audience`:
+
+- `everyone` — all roles (including view-only)
+- `reviewers` — reviewers, author, admin
+- `author_admin` — author + admin only
+
+`filterCommentsForUser()` runs **before** Claude. View-only digests therefore cannot leak Legal/Security threads. Demo with Casey vs Maya on the same page.
+
+---
+
+## How the AI digest is evaluated
+
+Labeled cases live in `evals/digest-cases.json` (duplicates, conflicts, permission visibility).
+
+```bash
+npm run evals:digest
+```
+
+The scorer calls the live digest endpoint and checks whether returned items cite the expected comment IDs (and whether view-only hiding works). It prints a **pass rate**.
+
+Claude output is non-deterministic — expect occasional misses; the cases document the intended signal.
+
+---
+
+## Known limitations
+
+- No real auth, Slack, email, or database.
+- In-memory state resets when the Railway process sleeps/restarts (use **Reset demo data** / seed reload).
+- Digest quality depends on the model; JSON parsing is best-effort.
+- Approving “pins” the version under review; multi-round review UX is intentionally thin for V1.
+- PDF extract / generic `/api/ask` utilities remain from the starter but are not the Pagewell product surface.
+
+---
+
+## Deploy notes
+
+- **Frontend:** Grok Build publish of `/frontend`
+- **Backend:** Railway, Root Directory `backend`, `CLIENT_ORIGIN` includes `https://prototype.apps.grok.bot`
+- Production API base URL is in `frontend/src/api.ts` (Grok Build strips `.env.production`)

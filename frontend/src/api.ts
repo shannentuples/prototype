@@ -1,12 +1,15 @@
 /**
- * Tiny API helper.
- *
- * Locally: leave VITE_API_BASE_URL empty so requests stay same-origin
- * and Vite's proxy forwards /api to Express.
- *
- * Production (published app): default to the Railway API host.
- * That host is a public URL, not a secret — Cursor publish strips .env files.
+ * Pagewell API client.
+ * Production builds talk to Railway; local Vite proxies /api → Express.
  */
+import type {
+  AuditEvent,
+  DigestResponse,
+  PageDetail,
+  PageSummary,
+  User,
+  Workspace,
+} from "./types";
 
 const RAILWAY_API_BASE =
   "https://prototype-production-205b8128.up.railway.app";
@@ -16,7 +19,6 @@ const API_BASE = (
   (import.meta.env.PROD ? RAILWAY_API_BASE : "")
 ).replace(/\/$/, "");
 
-/** Shown in the UI so demos make the backend target obvious. */
 export function getApiBaseLabel(): string {
   return API_BASE || "(same origin / Vite proxy)";
 }
@@ -25,106 +27,130 @@ function apiUrl(path: string): string {
   return `${API_BASE}${path}`;
 }
 
-export type AskResponse = {
-  answer: string;
-  model: string;
-};
-
-export type ExtractResponse = {
-  filename: string;
-  numpages: number;
-  text: string;
-};
-
-export type AskOptions = {
-  /** Extracted PDF / document text Claude should use as context. */
-  context?: string;
-  filename?: string;
-};
-
-/**
- * Fold document text into the prompt string.
- * Railway may still be on an older /api/ask that only reads `prompt`
- * (and ignores a separate `context` field) — embedding keeps demos working.
- */
-function buildAskPrompt(
-  prompt: string,
-  context?: string,
-  filename?: string,
-): string {
-  const doc = context?.trim() || "";
-  if (!doc) return prompt;
-
-  // Soft ceiling so we stay under the backend's prompt length guard.
-  const maxContext = 18_000;
-  const truncated = doc.length > maxContext;
-  const body = truncated ? doc.slice(0, maxContext) : doc;
-
-  return [
-    "Use the following document as primary context when answering.",
-    `Document name: ${filename || "document"}`,
-    truncated
-      ? `(Document text was truncated to ${maxContext.toLocaleString()} characters.)`
-      : "",
-    "",
-    "--- BEGIN DOCUMENT ---",
-    body,
-    "--- END DOCUMENT ---",
-    "",
-    "Question:",
-    prompt,
-  ]
-    .filter((line) => line !== "")
-    .join("\n");
+function headers(userId: string, json = false): HeadersInit {
+  const h: Record<string, string> = { "X-User-Id": userId };
+  if (json) h["Content-Type"] = "application/json";
+  return h;
 }
 
-export async function askClaude(
-  prompt: string,
-  options: AskOptions = {},
-): Promise<AskResponse> {
-  const fullPrompt = buildAskPrompt(
-    prompt,
-    options.context,
-    options.filename,
-  );
-
-  const response = await fetch(apiUrl("/api/ask"), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    // Send one combined prompt so older Railway deploys (prompt-only) still
-    // see the PDF text. Avoid a separate `context` field here — a newer
-    // backend would otherwise wrap the document twice.
-    body: JSON.stringify({ prompt: fullPrompt }),
-  });
-
-  const data = (await response.json()) as AskResponse & { error?: string };
+async function readJson<T>(response: Response): Promise<T> {
+  const data = (await response.json()) as T & { error?: string };
   if (!response.ok) {
-    throw new Error(data.error || `Ask failed (${response.status})`);
+    throw new Error(
+      (data as { error?: string }).error || `Request failed (${response.status})`,
+    );
   }
   return data;
 }
 
-export async function extractPdf(file: File): Promise<ExtractResponse> {
-  const form = new FormData();
-  // Field name must match multer's upload.single("file") on the backend.
-  form.append("file", file);
-
-  const response = await fetch(apiUrl("/api/extract-pdf"), {
-    method: "POST",
-    body: form,
-  });
-
-  const data = (await response.json()) as ExtractResponse & { error?: string };
-  if (!response.ok) {
-    throw new Error(data.error || `Extract failed (${response.status})`);
-  }
-  return data;
+export async function fetchWorkspace(): Promise<{
+  workspace: Workspace;
+  users: User[];
+  pages: PageSummary[];
+}> {
+  const response = await fetch(apiUrl("/api/workspace"));
+  return readJson(response);
 }
 
-export async function checkHealth(): Promise<{ ok: boolean; hasAnthropicKey?: boolean }> {
-  const response = await fetch(apiUrl("/api/health"));
-  if (!response.ok) {
-    throw new Error(`Health check failed (${response.status})`);
-  }
-  return (await response.json()) as { ok: boolean; hasAnthropicKey?: boolean };
+export async function fetchPageDetail(
+  userId: string,
+  pageId: string,
+): Promise<PageDetail> {
+  const response = await fetch(apiUrl(`/api/pages/${pageId}`), {
+    headers: headers(userId),
+  });
+  return readJson(response);
+}
+
+export async function requestReview(
+  userId: string,
+  pageId: string,
+  body: {
+    reviewerIds: string[];
+    dueDate: string;
+    rule: { type: "all" } | { type: "n_of_m"; n: number };
+  },
+): Promise<unknown> {
+  const response = await fetch(apiUrl(`/api/pages/${pageId}/request-review`), {
+    method: "POST",
+    headers: headers(userId, true),
+    body: JSON.stringify(body),
+  });
+  return readJson(response);
+}
+
+export async function decideReview(
+  userId: string,
+  pageId: string,
+  decision: "approved" | "changes_requested",
+  note?: string,
+): Promise<unknown> {
+  const response = await fetch(apiUrl(`/api/pages/${pageId}/decide`), {
+    method: "POST",
+    headers: headers(userId, true),
+    body: JSON.stringify({ decision, note }),
+  });
+  return readJson(response);
+}
+
+export async function editPage(
+  userId: string,
+  pageId: string,
+  content: string,
+): Promise<unknown> {
+  const response = await fetch(apiUrl(`/api/pages/${pageId}/edit`), {
+    method: "POST",
+    headers: headers(userId, true),
+    body: JSON.stringify({ content }),
+  });
+  return readJson(response);
+}
+
+export async function fetchPageAudit(
+  userId: string,
+  pageId: string,
+): Promise<{ events: AuditEvent[] }> {
+  const response = await fetch(apiUrl(`/api/pages/${pageId}/audit`), {
+    headers: headers(userId),
+  });
+  return readJson(response);
+}
+
+export async function fetchAdminAudit(
+  userId: string,
+): Promise<{ events: AuditEvent[] }> {
+  const response = await fetch(apiUrl("/api/admin/audit"), {
+    headers: headers(userId),
+  });
+  return readJson(response);
+}
+
+export async function generateDigest(
+  userId: string,
+  pageId: string,
+): Promise<DigestResponse> {
+  const response = await fetch(apiUrl(`/api/pages/${pageId}/digest`), {
+    method: "POST",
+    headers: headers(userId, true),
+    body: JSON.stringify({}),
+  });
+  return readJson(response);
+}
+
+export async function rateDigest(
+  userId: string,
+  pageId: string,
+  rating: "up" | "down",
+): Promise<unknown> {
+  const response = await fetch(apiUrl(`/api/pages/${pageId}/digest/feedback`), {
+    method: "POST",
+    headers: headers(userId, true),
+    body: JSON.stringify({ rating }),
+  });
+  return readJson(response);
+}
+
+export async function resetDemo(): Promise<unknown> {
+  const response = await fetch(apiUrl("/api/demo/reset"), { method: "POST" });
+  return readJson(response);
 }

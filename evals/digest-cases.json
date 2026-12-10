@@ -1,0 +1,86 @@
+[
+  {
+    "id": "isp-retention-duplicates-legal",
+    "pageId": "page_isp",
+    "userId": "u_maya",
+    "description": "Legal retention comments are near-duplicates",
+    "expectDuplicateGroups": [["c_isp_01", "c_isp_02", "c_isp_10"]],
+    "expectConflicts": [["c_isp_01", "c_isp_03"], ["c_isp_10", "c_isp_03"]]
+  },
+  {
+    "id": "isp-retention-duplicates-ops",
+    "pageId": "page_isp",
+    "userId": "u_maya",
+    "description": "Ops flexibility comments are near-duplicates",
+    "expectDuplicateGroups": [["c_isp_03", "c_isp_04"]],
+    "expectConflicts": [["c_isp_03", "c_isp_01"]]
+  },
+  {
+    "id": "isp-incident-sla-duplicates",
+    "pageId": "page_isp",
+    "userId": "u_maya",
+    "description": "Incident SLA comments duplicate each other",
+    "expectDuplicateGroups": [["c_isp_06", "c_isp_12"]],
+    "expectConflicts": []
+  },
+  {
+    "id": "isp-view-only-hides-reviewer-threads",
+    "pageId": "page_isp",
+    "userId": "u_casey",
+    "description": "View-only digest must not see reviewer-only conflict IDs",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectHiddenIds": ["c_isp_01", "c_isp_03", "c_isp_08"],
+    "expectVisibleIds": ["c_isp_09", "c_isp_11"]
+  },
+  {
+    "id": "vrp-dpa-duplicates",
+    "pageId": "page_vrp",
+    "userId": "u_maya",
+    "description": "DPA timing comments are duplicates",
+    "expectDuplicateGroups": [["c_vrp_01", "c_vrp_02"]],
+    "expectConflicts": []
+  },
+  {
+    "id": "vrp-onsite-conflict",
+    "pageId": "page_vrp",
+    "userId": "u_maya",
+    "description": "Security monitoring vs Legal on-site is a genuine conflict",
+    "expectDuplicateGroups": [["c_vrp_04", "c_vrp_06"]],
+    "expectConflicts": [["c_vrp_04", "c_vrp_07"], ["c_vrp_06", "c_vrp_07"]]
+  },
+  {
+    "id": "vrp-offboarding-duplicates",
+    "pageId": "page_vrp",
+    "userId": "u_maya",
+    "description": "Offboarding SLA comments are duplicates",
+    "expectDuplicateGroups": [["c_vrp_03", "c_vrp_10"]],
+    "expectConflicts": []
+  },
+  {
+    "id": "rwp-mdm-duplicates",
+    "pageId": "page_rwp",
+    "userId": "u_maya",
+    "description": "MDM encryption comments are duplicates",
+    "expectDuplicateGroups": [["c_rwp_05", "c_rwp_06"]],
+    "expectConflicts": []
+  },
+  {
+    "id": "rwp-manager-vs-hr-conflict",
+    "pageId": "page_rwp",
+    "userId": "u_maya",
+    "description": "Ops manager autonomy vs HR/Legal central control conflict",
+    "expectDuplicateGroups": [["c_rwp_03", "c_rwp_10"]],
+    "expectConflicts": [["c_rwp_03", "c_rwp_04"], ["c_rwp_03", "c_rwp_07"]]
+  },
+  {
+    "id": "rwp-view-only-permissions",
+    "pageId": "page_rwp",
+    "userId": "u_casey",
+    "description": "View-only should see public MDM note but not author_admin plan",
+    "expectDuplicateGroups": [],
+    "expectConflicts": [],
+    "expectHiddenIds": ["c_rwp_08", "c_rwp_01"],
+    "expectVisibleIds": ["c_rwp_09"]
+  }
+]

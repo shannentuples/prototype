@@ -1,0 +1,134 @@
+/** Mirrors backend Pagewell types used by the UI. */
+
+export type UserRole = "author" | "reviewer" | "admin" | "view_only";
+
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  title: string;
+  role: UserRole;
+  group?: string;
+};
+
+export type Workspace = {
+  id: string;
+  name: string;
+  plan: string;
+};
+
+export type PageStatus =
+  | "draft"
+  | "in_review"
+  | "changes_requested"
+  | "approved";
+
+export type PageSummary = {
+  id: string;
+  title: string;
+  status: PageStatus;
+  currentVersionId: string;
+  approvedVersionId: string | null;
+  approvedAt: string | null;
+  changedSinceApproval: boolean;
+  activeReviewId: string | null;
+  reviewSummary: {
+    id: string;
+    dueDate: string;
+    rule: { type: "all" } | { type: "n_of_m"; n: number };
+    reviewerCount: number;
+    approvedCount: number;
+  } | null;
+};
+
+export type PageVersion = {
+  id: string;
+  pageId: string;
+  versionNumber: number;
+  title: string;
+  content: string;
+  createdAt: string;
+  createdBy: string;
+  pinnedLabel?: string;
+};
+
+export type Comment = {
+  id: string;
+  pageId: string;
+  versionId: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+  audience: "everyone" | "reviewers" | "author_admin";
+  resolved: boolean;
+  topic?: string;
+};
+
+export type ReviewerState = {
+  status: "pending" | "approved" | "changes_requested" | "overdue";
+  updatedAt?: string;
+  note?: string;
+};
+
+export type ReviewRequest = {
+  id: string;
+  pageId: string;
+  versionId: string;
+  requestedBy: string;
+  reviewerIds: string[];
+  dueDate: string;
+  rule: { type: "all" } | { type: "n_of_m"; n: number };
+  createdAt: string;
+  active: boolean;
+  reviewers: Record<string, ReviewerState>;
+};
+
+export type AuditEvent = {
+  id: string;
+  at: string;
+  actorId: string;
+  pageId?: string;
+  type: string;
+  detail: string;
+};
+
+export type PageDetail = {
+  viewer: User;
+  page: Omit<PageSummary, "reviewSummary"> & {
+    reviewSummary?: PageSummary["reviewSummary"];
+  };
+  currentVersion: PageVersion | null;
+  approvedVersion: PageVersion | null;
+  versions: PageVersion[];
+  review: ReviewRequest | null;
+  comments: Comment[];
+  commentTotalOnPage: number;
+  permissions: {
+    canEdit: boolean;
+    canRequestReview: boolean;
+    canReview: boolean;
+    canViewAdminAudit: boolean;
+  };
+  slackReminders: Array<{
+    channel: string;
+    toUserId: string;
+    severity: "pending" | "overdue";
+    text: string;
+  }>;
+};
+
+export type DigestResponse = {
+  digest: {
+    model: string;
+    disclaimer: string;
+    items: Array<{
+      summary: string;
+      kind: "duplicate_group" | "conflict" | "unresolved";
+      commentIds: string[];
+    }>;
+    commentCountSent: number;
+  };
+  visibleCommentIds: string[];
+  hiddenCommentCount: number;
+  viewer: User;
+};

@@ -1,5 +1,14 @@
-/* Keep global resets minimal — App.css owns the foundation look. */
+* {
+  box-sizing: border-box;
+}
+
 html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
 body {
-  height: 100%;
+  min-width: 320px;
 }
