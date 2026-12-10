@@ -17,6 +17,7 @@ const API_BASE = (process.env.API_BASE_URL || "http://localhost:4000").replace(
   /\/$/,
   "",
 );
+const ACCESS = (process.env.PAGEWELL_ACCESS_CODE || "").trim();
 
 const cases = JSON.parse(
   await readFile(path.join(__dirname, "digest-cases.json"), "utf8"),
@@ -78,6 +79,7 @@ for (const testCase of cases) {
         headers: {
           "Content-Type": "application/json",
           "X-User-Id": testCase.userId,
+          ...(ACCESS ? { "X-Pagewell-Access": ACCESS } : {}),
         },
         body: "{}",
       },

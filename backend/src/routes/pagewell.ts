@@ -1,9 +1,17 @@
 /**
  * Pagewell REST routes.
- * All mutating routes require X-User-Id (demo user switcher).
+ * Hosted deploys require X-Pagewell-Access (demo code).
+ * Role actions still use X-User-Id (interview user switcher).
  */
 import { Router } from "express";
 
+import {
+  digestRateLimit,
+  expectedAccessCode,
+  isHostedDeploy,
+  pagewellWriteRateLimit,
+  requirePagewellAccess,
+} from "../middleware/access.js";
 import { attachDemoUser } from "../middleware/demoUser.js";
 import {
   canEditPage,
@@ -32,12 +40,18 @@ import type { ApprovalRule } from "../types.js";
 
 export const pagewellRouter = Router();
 
-pagewellRouter.post("/demo/reset", (_req, res) => {
-  const state = resetStore();
-  res.json({ ok: true, pages: state.pages.length, users: state.users.length });
+/** Lets the UI know whether a demo access code is required (no secret returned). */
+pagewellRouter.get("/access", (_req, res) => {
+  res.json({
+    accessRequired: Boolean(expectedAccessCode()) || isHostedDeploy(),
+  });
 });
 
-// Bootstrap for the SPA (no user header needed for the user list itself).
+// Everything below needs the demo access code on hosted deploys.
+pagewellRouter.use(requirePagewellAccess);
+pagewellRouter.use(pagewellWriteRateLimit);
+
+// Bootstrap for the SPA (user list for the switcher).
 pagewellRouter.get("/workspace", (_req, res) => {
   refreshOverdue();
   const state = getState();
@@ -49,6 +63,21 @@ pagewellRouter.get("/workspace", (_req, res) => {
 });
 
 pagewellRouter.use(attachDemoUser);
+
+/** Reset is admin-only and still behind the access code. */
+pagewellRouter.post("/demo/reset", (req, res) => {
+  try {
+    const viewer = requireUser(req.userId!);
+    if (viewer.role !== "admin") {
+      res.status(403).json({ error: "Only the admin demo user can reset data." });
+      return;
+    }
+    const state = resetStore();
+    res.json({ ok: true, pages: state.pages.length, users: state.users.length });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
 
 pagewellRouter.get("/pages", (req, res) => {
   refreshOverdue();
@@ -207,44 +236,48 @@ pagewellRouter.get("/admin/audit", (req, res) => {
   res.json({ events: getState().audit, viewer });
 });
 
-pagewellRouter.post("/pages/:pageId/digest", async (req, res) => {
-  try {
-    const viewer = requireUser(req.userId!);
-    const page = findPage(req.params.pageId);
-    if (!page) {
-      res.status(404).json({ error: "Page not found" });
-      return;
+pagewellRouter.post(
+  "/pages/:pageId/digest",
+  digestRateLimit,
+  async (req, res) => {
+    try {
+      const viewer = requireUser(req.userId!);
+      const page = findPage(req.params.pageId);
+      if (!page) {
+        res.status(404).json({ error: "Page not found" });
+        return;
+      }
+
+      // Permissions: only comments this user may see are sent to Claude.
+      const visible = filterCommentsForUser(viewer, commentsForPage(page.id));
+      const usersById = Object.fromEntries(
+        getState().users.map((u) => [u.id, u]),
+      );
+
+      const digest = await buildFeedbackDigest({
+        pageTitle: page.title,
+        viewer,
+        comments: visible,
+        usersById,
+      });
+
+      res.json({
+        digest,
+        visibleCommentIds: visible.map((c) => c.id),
+        hiddenCommentCount: commentsForPage(page.id).length - visible.length,
+        viewer,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Digest failed";
+      if (message.includes("ANTHROPIC_API_KEY")) {
+        res.status(503).json({ error: message });
+        return;
+      }
+      console.error("[digest]", message);
+      res.status(502).json({ error: "Failed to generate digest via Claude." });
     }
-
-    // Permissions: only comments this user may see are sent to Claude.
-    const visible = filterCommentsForUser(viewer, commentsForPage(page.id));
-    const usersById = Object.fromEntries(
-      getState().users.map((u) => [u.id, u]),
-    );
-
-    const digest = await buildFeedbackDigest({
-      pageTitle: page.title,
-      viewer,
-      comments: visible,
-      usersById,
-    });
-
-    res.json({
-      digest,
-      visibleCommentIds: visible.map((c) => c.id),
-      hiddenCommentCount: commentsForPage(page.id).length - visible.length,
-      viewer,
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Digest failed";
-    if (message.includes("ANTHROPIC_API_KEY")) {
-      res.status(503).json({ error: message });
-      return;
-    }
-    console.error("[digest]", message);
-    res.status(502).json({ error: "Failed to generate digest via Claude." });
-  }
-});
+  },
+);
 
 pagewellRouter.post("/pages/:pageId/digest/feedback", (req, res) => {
   const viewer = requireUser(req.userId!);

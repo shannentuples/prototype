@@ -5,17 +5,22 @@
 import { useEffect, useMemo, useState } from "react";
 
 import {
+  ApiError,
+  clearAccessCode,
   decideReview,
   editPage,
+  fetchAccessStatus,
   fetchAdminAudit,
   fetchPageAudit,
   fetchPageDetail,
   fetchWorkspace,
   generateDigest,
+  getAccessCode,
   getApiBaseLabel,
   rateDigest,
   requestReview,
   resetDemo,
+  setAccessCode,
 } from "./api";
 import type {
   AuditEvent,
@@ -51,6 +56,9 @@ function App() {
   const [dueDate, setDueDate] = useState("2026-12-20");
   const [ruleType, setRuleType] = useState<"all" | "n_of_m">("all");
   const [ruleN, setRuleN] = useState(2);
+  const [accessRequired, setAccessRequired] = useState(false);
+  const [unlocked, setUnlocked] = useState(() => Boolean(getAccessCode()));
+  const [accessInput, setAccessInput] = useState("");
 
   const viewer = useMemo(
     () => users.find((u) => u.id === userId) ?? null,
@@ -63,6 +71,17 @@ function App() {
     setUsers(data.users);
     setPages(data.pages);
     if (!pageId && data.pages[0]) setPageId(data.pages[0].id);
+  }
+
+  function handleApiFailure(err: unknown, fallback: string) {
+    if (err instanceof ApiError && err.needsAccessCode) {
+      clearAccessCode();
+      setUnlocked(false);
+      setAccessRequired(true);
+      setError("Enter the demo access code to use the shared API.");
+      return;
+    }
+    setError(err instanceof Error ? err.message : fallback);
   }
 
   async function loadDetail(nextPageId = pageId, nextUserId = userId) {
@@ -82,24 +101,34 @@ function App() {
   }
 
   useEffect(() => {
-    loadWorkspace().catch((err) =>
-      setError(err instanceof Error ? err.message : "Failed to load workspace"),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    fetchAccessStatus()
+      .then((status) => {
+        setAccessRequired(status.accessRequired);
+        if (!status.accessRequired) setUnlocked(true);
+      })
+      .catch(() => {
+        // If /access fails, still try workspace (local proxy may be down).
+      });
   }, []);
 
   useEffect(() => {
+    if (accessRequired && !unlocked) return;
+    loadWorkspace().catch((err) =>
+      handleApiFailure(err, "Failed to load workspace"),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlocked, accessRequired]);
+
+  useEffect(() => {
     sessionStorage.setItem(USER_KEY, userId);
-    if (!pageId) return;
+    if (!pageId || (accessRequired && !unlocked)) return;
     setBusy("load");
     setError(null);
     loadDetail(pageId, userId)
-      .catch((err) =>
-        setError(err instanceof Error ? err.message : "Failed to load page"),
-      )
+      .catch((err) => handleApiFailure(err, "Failed to load page"))
       .finally(() => setBusy(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, pageId]);
+  }, [userId, pageId, unlocked, accessRequired]);
 
   const reviewers = users.filter((u) => u.role === "reviewer");
 
@@ -120,7 +149,7 @@ function App() {
       await loadWorkspace();
       await loadDetail();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request review failed");
+      handleApiFailure(err, "Request review failed");
     } finally {
       setBusy(null);
     }
@@ -135,7 +164,7 @@ function App() {
       await loadWorkspace();
       await loadDetail();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Decision failed");
+      handleApiFailure(err, "Decision failed");
     } finally {
       setBusy(null);
     }
@@ -152,7 +181,7 @@ function App() {
       await loadWorkspace();
       await loadDetail();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Edit failed");
+      handleApiFailure(err, "Edit failed");
     } finally {
       setBusy(null);
     }
@@ -166,7 +195,7 @@ function App() {
       const result = await generateDigest(userId, pageId);
       setDigest(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Digest failed");
+      handleApiFailure(err, "Digest failed");
     } finally {
       setBusy(null);
     }
@@ -175,15 +204,62 @@ function App() {
   async function onReset() {
     setBusy("reset");
     try {
-      await resetDemo();
+      await resetDemo(userId);
       await loadWorkspace();
       await loadDetail();
       setDigest(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Reset failed");
+      handleApiFailure(err, "Reset failed");
     } finally {
       setBusy(null);
     }
+  }
+
+  async function onUnlock(event: React.FormEvent) {
+    event.preventDefault();
+    setAccessCode(accessInput);
+    setError(null);
+    setBusy("unlock");
+    try {
+      await fetchWorkspace();
+      setUnlocked(true);
+    } catch (err) {
+      clearAccessCode();
+      setUnlocked(false);
+      handleApiFailure(err, "Access code rejected");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (accessRequired && !unlocked) {
+    return (
+      <div className="shell unlock-shell">
+        <form className="panel unlock-card" onSubmit={onUnlock}>
+          <p className="brand">Pagewell</p>
+          <h1>Demo access</h1>
+          <p className="meta">
+            This shared demo is gated so random visitors cannot impersonate
+            reviewers or burn Claude credits. Enter the access code from your
+            Railway <code>PAGEWELL_ACCESS_CODE</code>.
+          </p>
+          {error ? <p className="error">{error}</p> : null}
+          <label className="field">
+            Access code
+            <input
+              type="password"
+              value={accessInput}
+              onChange={(event) => setAccessInput(event.target.value)}
+              autoComplete="off"
+              required
+            />
+          </label>
+          <button type="submit" disabled={busy !== null || !accessInput.trim()}>
+            Unlock demo
+          </button>
+        </form>
+      </div>
+    );
   }
 
   return (
@@ -218,9 +294,11 @@ function App() {
         <aside className="sidebar">
           <div className="sidebar-head">
             <h2>Pages</h2>
-            <button type="button" className="linkish" onClick={onReset}>
-              Reset demo data
-            </button>
+            {viewer?.role === "admin" ? (
+              <button type="button" className="linkish" onClick={onReset}>
+                Reset demo data
+              </button>
+            ) : null}
           </div>
           <ul className="page-list">
             {pages.map((page) => (
