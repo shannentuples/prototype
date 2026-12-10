@@ -19,6 +19,19 @@ const API_BASE = (process.env.API_BASE_URL || "http://localhost:4000").replace(
 );
 const ACCESS = (process.env.PAGEWELL_ACCESS_CODE || "").trim();
 
+async function mintSession(userId) {
+  const response = await fetch(`${API_BASE}/api/session`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ accessCode: ACCESS || undefined, userId }),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || `session failed (${response.status})`);
+  }
+  return data.token;
+}
+
 const cases = JSON.parse(
   await readFile(path.join(__dirname, "digest-cases.json"), "utf8"),
 );
@@ -72,14 +85,14 @@ let failed = 0;
 for (const testCase of cases) {
   process.stdout.write(`CASE ${testCase.id}… `);
   try {
+    const token = await mintSession(testCase.userId);
     const response = await fetch(
       `${API_BASE}/api/pages/${testCase.pageId}/digest`,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-User-Id": testCase.userId,
-          ...(ACCESS ? { "X-Pagewell-Access": ACCESS } : {}),
+          Authorization: `Bearer ${token}`,
         },
         body: "{}",
       },

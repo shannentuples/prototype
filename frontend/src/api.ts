@@ -1,7 +1,6 @@
 /**
  * Pagewell API client.
- * Production builds talk to Railway; local Vite proxies /api → Express.
- * Hosted APIs expect X-Pagewell-Access (demo code in sessionStorage).
+ * Auth: server-minted Bearer session (not a client-picked X-User-Id).
  */
 import type {
   AuditEvent,
@@ -16,6 +15,7 @@ const RAILWAY_API_BASE =
   "https://prototype-production-205b8128.up.railway.app";
 
 const ACCESS_KEY = "pagewell_access_code";
+const SESSION_KEY = "pagewell_session_token";
 
 const API_BASE = (
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
@@ -50,16 +50,41 @@ export function clearAccessCode(): void {
   }
 }
 
+export function getSessionToken(): string {
+  try {
+    return (sessionStorage.getItem(SESSION_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+export function setSessionToken(token: string): void {
+  try {
+    sessionStorage.setItem(SESSION_KEY, token);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearSession(): void {
+  try {
+    sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 function apiUrl(path: string): string {
   return `${API_BASE}${path}`;
 }
 
-function headers(userId?: string, json = false): HeadersInit {
+function headers(json = false, withSession = true): HeadersInit {
   const h: Record<string, string> = {};
   if (json) h["Content-Type"] = "application/json";
-  if (userId) h["X-User-Id"] = userId;
-  const access = getAccessCode();
-  if (access) h["X-Pagewell-Access"] = access;
+  if (withSession) {
+    const token = getSessionToken();
+    if (token) h.Authorization = `Bearer ${token}`;
+  }
   return h;
 }
 
@@ -94,10 +119,56 @@ export async function fetchAccessStatus(): Promise<{ accessRequired: boolean }> 
   return readJson(response);
 }
 
+export type SessionBootstrap = {
+  token: string;
+  expiresAt: string;
+  user: User;
+  workspace: Workspace;
+  users: User[];
+  pages: PageSummary[];
+};
+
+/** Unlock + choose initial persona — server mints the session. */
+export async function createSession(
+  accessCode: string,
+  userId: string,
+): Promise<SessionBootstrap> {
+  const response = await fetch(apiUrl("/api/session"), {
+    method: "POST",
+    headers: headers(true, false),
+    body: JSON.stringify({ accessCode, userId }),
+  });
+  const data = await readJson<SessionBootstrap>(response);
+  setAccessCode(accessCode);
+  setSessionToken(data.token);
+  return data;
+}
+
+/** Switch persona with an existing valid session. */
+export async function switchSession(userId: string): Promise<{
+  token: string;
+  expiresAt: string;
+  user: User;
+}> {
+  const response = await fetch(apiUrl("/api/session/switch"), {
+    method: "POST",
+    headers: headers(true, true),
+    body: JSON.stringify({ userId }),
+  });
+  const data = await readJson<{
+    token: string;
+    expiresAt: string;
+    user: User;
+  }>(response);
+  setSessionToken(data.token);
+  return data;
+}
+
 export async function fetchWorkspace(): Promise<{
   workspace: Workspace;
   users: User[];
   pages: PageSummary[];
+  viewer: User;
 }> {
   const response = await fetch(apiUrl("/api/workspace"), {
     headers: headers(),
@@ -105,18 +176,14 @@ export async function fetchWorkspace(): Promise<{
   return readJson(response);
 }
 
-export async function fetchPageDetail(
-  userId: string,
-  pageId: string,
-): Promise<PageDetail> {
+export async function fetchPageDetail(pageId: string): Promise<PageDetail> {
   const response = await fetch(apiUrl(`/api/pages/${pageId}`), {
-    headers: headers(userId),
+    headers: headers(),
   });
   return readJson(response);
 }
 
 export async function requestReview(
-  userId: string,
   pageId: string,
   body: {
     reviewerIds: string[];
@@ -126,87 +193,78 @@ export async function requestReview(
 ): Promise<unknown> {
   const response = await fetch(apiUrl(`/api/pages/${pageId}/request-review`), {
     method: "POST",
-    headers: headers(userId, true),
+    headers: headers(true),
     body: JSON.stringify(body),
   });
   return readJson(response);
 }
 
 export async function decideReview(
-  userId: string,
   pageId: string,
   decision: "approved" | "changes_requested",
   note?: string,
 ): Promise<unknown> {
   const response = await fetch(apiUrl(`/api/pages/${pageId}/decide`), {
     method: "POST",
-    headers: headers(userId, true),
+    headers: headers(true),
     body: JSON.stringify({ decision, note }),
   });
   return readJson(response);
 }
 
 export async function editPage(
-  userId: string,
   pageId: string,
   content: string,
 ): Promise<unknown> {
   const response = await fetch(apiUrl(`/api/pages/${pageId}/edit`), {
     method: "POST",
-    headers: headers(userId, true),
+    headers: headers(true),
     body: JSON.stringify({ content }),
   });
   return readJson(response);
 }
 
 export async function fetchPageAudit(
-  userId: string,
   pageId: string,
 ): Promise<{ events: AuditEvent[] }> {
   const response = await fetch(apiUrl(`/api/pages/${pageId}/audit`), {
-    headers: headers(userId),
+    headers: headers(),
   });
   return readJson(response);
 }
 
-export async function fetchAdminAudit(
-  userId: string,
-): Promise<{ events: AuditEvent[] }> {
+export async function fetchAdminAudit(): Promise<{ events: AuditEvent[] }> {
   const response = await fetch(apiUrl("/api/admin/audit"), {
-    headers: headers(userId),
+    headers: headers(),
   });
   return readJson(response);
 }
 
-export async function generateDigest(
-  userId: string,
-  pageId: string,
-): Promise<DigestResponse> {
+export async function generateDigest(pageId: string): Promise<DigestResponse> {
   const response = await fetch(apiUrl(`/api/pages/${pageId}/digest`), {
     method: "POST",
-    headers: headers(userId, true),
+    headers: headers(true),
     body: JSON.stringify({}),
   });
   return readJson(response);
 }
 
 export async function rateDigest(
-  userId: string,
   pageId: string,
   rating: "up" | "down",
 ): Promise<unknown> {
   const response = await fetch(apiUrl(`/api/pages/${pageId}/digest/feedback`), {
     method: "POST",
-    headers: headers(userId, true),
+    headers: headers(true),
     body: JSON.stringify({ rating }),
   });
   return readJson(response);
 }
 
-export async function resetDemo(userId: string): Promise<unknown> {
+export async function resetDemo(): Promise<unknown> {
   const response = await fetch(apiUrl("/api/demo/reset"), {
     method: "POST",
-    headers: headers(userId, true),
+    headers: headers(true),
     body: "{}",
   });
   return readJson(response);

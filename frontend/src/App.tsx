@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ApiError,
   clearAccessCode,
+  clearSession,
+  createSession,
   decideReview,
   editPage,
   fetchAccessStatus,
@@ -17,10 +19,11 @@ import {
   generateDigest,
   getAccessCode,
   getApiBaseLabel,
+  getSessionToken,
   rateDigest,
   requestReview,
   resetDemo,
-  setAccessCode,
+  switchSession,
 } from "./api";
 import type {
   AuditEvent,
@@ -57,8 +60,11 @@ function App() {
   const [ruleType, setRuleType] = useState<"all" | "n_of_m">("all");
   const [ruleN, setRuleN] = useState(2);
   const [accessRequired, setAccessRequired] = useState(false);
-  const [unlocked, setUnlocked] = useState(() => Boolean(getAccessCode()));
-  const [accessInput, setAccessInput] = useState("");
+  const [unlocked, setUnlocked] = useState(
+    () => Boolean(getSessionToken()) || (!import.meta.env.PROD && !getAccessCode()),
+  );
+  const [accessInput, setAccessInput] = useState(() => getAccessCode());
+  const [unlockUserId, setUnlockUserId] = useState("u_maya");
 
   const viewer = useMemo(
     () => users.find((u) => u.id === userId) ?? null,
@@ -70,30 +76,38 @@ function App() {
     setWorkspace(data.workspace);
     setUsers(data.users);
     setPages(data.pages);
+    setUserId(data.viewer.id);
+    sessionStorage.setItem(USER_KEY, data.viewer.id);
     if (!pageId && data.pages[0]) setPageId(data.pages[0].id);
+  }
+
+  function lockDemo(message: string) {
+    clearSession();
+    clearAccessCode();
+    setUnlocked(false);
+    setAccessRequired(true);
+    setError(message);
   }
 
   function handleApiFailure(err: unknown, fallback: string) {
     if (err instanceof ApiError && err.needsAccessCode) {
-      clearAccessCode();
-      setUnlocked(false);
-      setAccessRequired(true);
-      setError("Enter the demo access code to use the shared API.");
+      lockDemo("Enter the demo access code to continue.");
       return;
     }
     setError(err instanceof Error ? err.message : fallback);
   }
 
-  async function loadDetail(nextPageId = pageId, nextUserId = userId) {
+  async function loadDetail(nextPageId = pageId) {
     if (!nextPageId) return;
-    const data = await fetchPageDetail(nextUserId, nextPageId);
+    const data = await fetchPageDetail(nextPageId);
     setDetail(data);
+    setUserId(data.viewer.id);
     setEditDraft(data.currentVersion?.content ?? "");
     setDigest(null);
-    const pageAudit = await fetchPageAudit(nextUserId, nextPageId);
+    const pageAudit = await fetchPageAudit(nextPageId);
     setAudit(pageAudit.events);
     if (data.permissions.canViewAdminAudit) {
-      const admin = await fetchAdminAudit(nextUserId);
+      const admin = await fetchAdminAudit();
       setAdminAudit(admin.events);
     } else {
       setAdminAudit(null);
@@ -101,49 +115,78 @@ function App() {
   }
 
   useEffect(() => {
-    // Fail closed: until /api/access answers, require unlock in production builds.
+    // Fail closed in production until we know access rules + have a session.
     if (import.meta.env.PROD) {
       setAccessRequired(true);
-      if (!getAccessCode()) setUnlocked(false);
+      if (!getSessionToken()) setUnlocked(false);
     }
 
     fetchAccessStatus()
       .then((status) => {
         setAccessRequired(status.accessRequired);
         if (!status.accessRequired) {
-          setUnlocked(true);
+          // Local open mode: mint a session with empty access code.
+          if (!getSessionToken()) {
+            createSession("", userId)
+              .then((boot) => {
+                setWorkspace(boot.workspace);
+                setUsers(boot.users);
+                setPages(boot.pages);
+                setUserId(boot.user.id);
+                setUnlocked(true);
+                if (!pageId && boot.pages[0]) setPageId(boot.pages[0].id);
+              })
+              .catch((err) => handleApiFailure(err, "Could not start local session"));
+          } else {
+            setUnlocked(true);
+          }
           return;
         }
-        // Access is required — only unlock if a code is already stored.
-        setUnlocked(Boolean(getAccessCode()));
+        setUnlocked(Boolean(getSessionToken()));
       })
       .catch(() => {
-        // Network/access probe failed: do not open the app without a code.
         setAccessRequired(true);
-        if (!getAccessCode()) setUnlocked(false);
+        if (!getSessionToken()) setUnlocked(false);
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (accessRequired && !unlocked) return;
+    if (!unlocked) return;
+    if (!getSessionToken()) return;
     loadWorkspace().catch((err) =>
       handleApiFailure(err, "Failed to load workspace"),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unlocked, accessRequired]);
+  }, [unlocked]);
 
   useEffect(() => {
-    sessionStorage.setItem(USER_KEY, userId);
-    if (!pageId || (accessRequired && !unlocked)) return;
+    if (!pageId || !unlocked || !getSessionToken()) return;
     setBusy("load");
     setError(null);
-    loadDetail(pageId, userId)
+    loadDetail(pageId)
       .catch((err) => handleApiFailure(err, "Failed to load page"))
       .finally(() => setBusy(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, pageId, unlocked, accessRequired]);
+  }, [pageId, unlocked, userId]);
 
   const reviewers = users.filter((u) => u.role === "reviewer");
+
+  async function onSwitchUser(nextId: string) {
+    setBusy("switch");
+    setError(null);
+    try {
+      const result = await switchSession(nextId);
+      setUserId(result.user.id);
+      sessionStorage.setItem(USER_KEY, result.user.id);
+      await loadWorkspace();
+      await loadDetail();
+    } catch (err) {
+      handleApiFailure(err, "Could not switch user");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function onRequestReview(event: React.FormEvent) {
     event.preventDefault();
@@ -151,7 +194,7 @@ function App() {
     setBusy("review");
     setError(null);
     try {
-      await requestReview(userId, pageId, {
+      await requestReview(pageId, {
         reviewerIds: selectedReviewers,
         dueDate: new Date(`${dueDate}T23:59:00.000Z`).toISOString(),
         rule:
@@ -173,7 +216,7 @@ function App() {
     setBusy("decide");
     setError(null);
     try {
-      await decideReview(userId, pageId, decision);
+      await decideReview(pageId, decision);
       await loadWorkspace();
       await loadDetail();
     } catch (err) {
@@ -189,7 +232,7 @@ function App() {
     setBusy("edit");
     setError(null);
     try {
-      await editPage(userId, pageId, editDraft);
+      await editPage(pageId, editDraft);
       setEditing(false);
       await loadWorkspace();
       await loadDetail();
@@ -205,7 +248,7 @@ function App() {
     setBusy("digest");
     setError(null);
     try {
-      const result = await generateDigest(userId, pageId);
+      const result = await generateDigest(pageId);
       setDigest(result);
     } catch (err) {
       handleApiFailure(err, "Digest failed");
@@ -217,7 +260,7 @@ function App() {
   async function onReset() {
     setBusy("reset");
     try {
-      await resetDemo(userId);
+      await resetDemo();
       await loadWorkspace();
       await loadDetail();
       setDigest(null);
@@ -230,13 +273,19 @@ function App() {
 
   async function onUnlock(event: React.FormEvent) {
     event.preventDefault();
-    setAccessCode(accessInput);
     setError(null);
     setBusy("unlock");
     try {
-      await fetchWorkspace();
+      const boot = await createSession(accessInput, unlockUserId);
+      setWorkspace(boot.workspace);
+      setUsers(boot.users);
+      setPages(boot.pages);
+      setUserId(boot.user.id);
+      sessionStorage.setItem(USER_KEY, boot.user.id);
+      if (!pageId && boot.pages[0]) setPageId(boot.pages[0].id);
       setUnlocked(true);
     } catch (err) {
+      clearSession();
       clearAccessCode();
       setUnlocked(false);
       handleApiFailure(err, "Access code rejected");
@@ -252,9 +301,9 @@ function App() {
           <p className="brand">Pagewell</p>
           <h1>Demo access</h1>
           <p className="meta">
-            This shared demo is gated so random visitors cannot impersonate
-            reviewers or burn Claude credits. Enter the access code from your
-            Railway <code>PAGEWELL_ACCESS_CODE</code>.
+            Share this link publicly, but keep the access code private to your
+            reviewers. After unlock, the server mints a signed session for the
+            persona you pick — the browser cannot forge identities.
           </p>
           {error ? <p className="error">{error}</p> : null}
           <label className="field">
@@ -266,6 +315,21 @@ function App() {
               autoComplete="off"
               required
             />
+          </label>
+          <label className="field">
+            Start as
+            <select
+              value={unlockUserId}
+              onChange={(event) => setUnlockUserId(event.target.value)}
+            >
+              <option value="u_maya">Maya Chen (author)</option>
+              <option value="u_jordan">Jordan Blake (Legal reviewer)</option>
+              <option value="u_sam">Sam Okonkwo (Security reviewer)</option>
+              <option value="u_priya">Priya Nair (Ops reviewer)</option>
+              <option value="u_elena">Elena Vos (HR reviewer)</option>
+              <option value="u_alex">Alex Rivera (admin)</option>
+              <option value="u_casey">Casey Nguyen (view-only)</option>
+            </select>
           </label>
           <button type="submit" disabled={busy !== null || !accessInput.trim()}>
             Unlock demo
@@ -291,7 +355,9 @@ function App() {
           <span>View as</span>
           <select
             value={userId}
-            onChange={(event) => setUserId(event.target.value)}
+            onChange={(event) => {
+              void onSwitchUser(event.target.value);
+            }}
           >
             {users.map((user) => (
               <option key={user.id} value={user.id}>
@@ -617,18 +683,14 @@ function App() {
                       <button
                         type="button"
                         className="secondary"
-                        onClick={() =>
-                          pageId && rateDigest(userId, pageId, "up")
-                        }
+                        onClick={() => pageId && rateDigest(pageId, "up")}
                       >
                         Helpful
                       </button>
                       <button
                         type="button"
                         className="secondary"
-                        onClick={() =>
-                          pageId && rateDigest(userId, pageId, "down")
-                        }
+                        onClick={() => pageId && rateDigest(pageId, "down")}
                       >
                         Not helpful
                       </button>

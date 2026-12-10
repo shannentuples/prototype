@@ -20,7 +20,7 @@ Take-home style prototype on top of the interview starter: **React + Vite** fron
 | Permissions on comments + digest inputs | **REAL** backend filtering by role |
 | AI feedback digest | **REAL** Claude API call (`POST /api/pages/:id/digest`) |
 | Slack reminders panel | **MOCKED** strings generated from pending/overdue reviewers |
-| Auth | **MOCKED** via `X-User-Id` user switcher; hosted demos also require `PAGEWELL_ACCESS_CODE` |
+| Auth | **Demo sessions**: access code unlocks, server mints a signed Bearer token per persona (user switcher still works) |
 | Database | **None** — process memory; `POST /api/demo/reset` reloads seed |
 
 ---

@@ -1,7 +1,7 @@
 /**
  * Pagewell REST routes.
- * Hosted deploys require X-Pagewell-Access (demo code).
- * Role actions still use X-User-Id (interview user switcher).
+ * Identity comes from signed demo sessions (not a client-picked user header).
+ * User switcher asks the server to mint a new session for another seed user.
  */
 import { Router } from "express";
 
@@ -10,9 +10,12 @@ import {
   expectedAccessCode,
   isHostedDeploy,
   pagewellWriteRateLimit,
-  requirePagewellAccess,
 } from "../middleware/access.js";
-import { attachDemoUser } from "../middleware/demoUser.js";
+import {
+  assertAccessCode,
+  attachSessionUser,
+  mintSessionToken,
+} from "../middleware/session.js";
 import {
   canEditPage,
   canRequestReview,
@@ -47,11 +50,61 @@ pagewellRouter.get("/access", (_req, res) => {
   });
 });
 
-// Everything below needs the demo access code on hosted deploys.
-pagewellRouter.use(requirePagewellAccess);
+/**
+ * Mint a signed session after the shared demo access code.
+ * Body: { accessCode?, userId }
+ */
+pagewellRouter.post("/session", pagewellWriteRateLimit, (req, res) => {
+  try {
+    assertAccessCode(req.body?.accessCode);
+    const userId =
+      typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
+    if (!userId) {
+      res.status(400).json({ error: "userId is required." });
+      return;
+    }
+    const user = requireUser(userId);
+    const session = mintSessionToken(user.id);
+    refreshOverdue();
+    const state = getState();
+    res.json({
+      token: session.token,
+      expiresAt: session.expiresAt,
+      user,
+      workspace: state.workspace,
+      users: state.users,
+      pages: state.pages.map(summarizePage),
+    });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
+// Authenticated Pagewell routes (Bearer session required).
+pagewellRouter.use(attachSessionUser);
 pagewellRouter.use(pagewellWriteRateLimit);
 
-// Bootstrap for the SPA (user list for the switcher).
+/** Switch persona: requires a valid session (proves prior unlock). */
+pagewellRouter.post("/session/switch", (req, res) => {
+  try {
+    const userId =
+      typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
+    if (!userId) {
+      res.status(400).json({ error: "userId is required." });
+      return;
+    }
+    const user = requireUser(userId);
+    const session = mintSessionToken(user.id);
+    res.json({
+      token: session.token,
+      expiresAt: session.expiresAt,
+      user,
+    });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
 pagewellRouter.get("/workspace", (_req, res) => {
   refreshOverdue();
   const state = getState();
@@ -59,12 +112,11 @@ pagewellRouter.get("/workspace", (_req, res) => {
     workspace: state.workspace,
     users: state.users,
     pages: state.pages.map(summarizePage),
+    viewer: requireUser(_req.userId!),
   });
 });
 
-pagewellRouter.use(attachDemoUser);
-
-/** Reset is admin-only and still behind the access code. */
+/** Reset is admin-only and requires a valid session. */
 pagewellRouter.post("/demo/reset", (req, res) => {
   try {
     const viewer = requireUser(req.userId!);
@@ -328,6 +380,12 @@ function sendError(res: import("express").Response, error: unknown) {
     error && typeof error === "object" && "status" in error
       ? Number((error as { status: number }).status) || 500
       : 500;
+  const needsAccessCode = Boolean(
+    error &&
+      typeof error === "object" &&
+      "needsAccessCode" in error &&
+      (error as { needsAccessCode?: boolean }).needsAccessCode,
+  );
   const message = error instanceof Error ? error.message : "Request failed";
-  res.status(status).json({ error: message });
+  res.status(status).json({ error: message, needsAccessCode });
 }
