@@ -1,12 +1,11 @@
 # Pagewell — Review & Approvals (V1)
 
-Take-home style prototype on top of the interview starter: **React + Vite** frontend (Grok Build), **Express + TypeScript** backend (Railway), **Claude** for an AI feedback digest.
+Take-home style prototype on top of the interview starter: **React + Vite** frontend (**Vercel**), **Express + TypeScript** backend (**Railway**), **Claude** for an AI feedback digest.
 
 **Product (fictional):** Pagewell — docs/wiki SaaS.  
 **Feature:** Review & Approvals for internal policy documents (policy sign-off).  
 **Workspace seed:** Brightline Insurance (Business plan).
 
-**Live UI:** https://prototype.apps.grok.bot  
 **API:** Railway (`frontend/src/api.ts` points production at your Railway host).
 
 ---
@@ -21,15 +20,15 @@ Take-home style prototype on top of the interview starter: **React + Vite** fron
 | AI feedback digest | **REAL** Claude API call (`POST /api/pages/:id/digest`) |
 | Slack reminders panel | **MOCKED** strings generated from pending/overdue reviewers |
 | Auth | **Demo sessions**: server mints a signed Bearer token per persona (user switcher); abuse control is **per-IP rate limits** |
-| Database | **None** — process memory; `POST /api/demo/reset` reloads seed |
+| Database | **None** — process memory; `POST /api/workspace/reset` (and `/api/demo/reset`) reloads seed |
 
 ---
 
 ## Demo script (step by step)
 
-1. Open the app (local `http://127.0.0.1:5173` or the Grok Build URL).
+1. Open the app (local `http://127.0.0.1:5173` or your Vercel URL).
 2. Confirm header brand **Pagewell** and workspace **Brightline Insurance**.
-3. **User switcher → Maya Chen (author).** Open *Information Security Policy v3*.
+3. **Signed in as → Maya Chen (author).** Open *Information Security Policy v3*.
 4. Note the **Changed since approval** banner (v3 edited after v2 was approved).
 5. Scroll **Reviewer tracker** — mixed pending / approved / changes requested; due date may show **overdue**.
 6. Open **Request review**, pick Legal + Security + Ops, due date, rule **All must approve**, submit.
@@ -38,8 +37,8 @@ Take-home style prototype on top of the interview starter: **React + Vite** fron
 9. Open **AI feedback digest** → **Generate digest**. Confirm duplicate groups + conflicts cite comment IDs.
 10. Switch to **Casey Nguyen (view-only)** → generate digest again. Fewer comments; reviewer-only threads hidden (permissions demo).
 11. Switch to **Alex Rivera (admin)** → see **Admin audit (all pages)**.
-12. Check **Mock Slack reminders** on a page with pending/overdue reviewers.
-13. Optional: **Reset demo data** in the sidebar to reload the seed.
+12. Check **Slack reminders** on a page with pending/overdue reviewers.
+13. Optional: **Reset workspace** in the sidebar to reload the seed.
 
 ---
 
@@ -62,10 +61,10 @@ npm run evals:digest   # AI digest labeled scoring (needs Claude key)
 ## Architecture
 
 ```
-Browser (Pagewell UI)
-   │  X-User-Id (demo switcher)
+Browser (Pagewell UI on Vercel)
+   │  Bearer session (persona switcher)
    ▼
-Express (/api/…)  ──► in-memory store (from seed.json)
+Express on Railway (/api/…)  ──► in-memory store (from seed.json)
    │
    ├─ permissions.filterCommentsForUser()
    └─ Claude (digest only; never auto-approves)
@@ -93,7 +92,7 @@ Express (/api/…)  ──► in-memory store (from seed.json)
 - `POST /api/pages/:id/edit` — new version; restarts review
 - `POST /api/pages/:id/digest` — Claude digest on **visible** comments only
 - `GET /api/admin/audit` — admin only
-- `POST /api/demo/reset`
+- `POST /api/workspace/reset` — admin only
 
 Page **status is never set by the client**; `recomputePageStatus()` owns it.
 
@@ -107,7 +106,7 @@ Comment `audience`:
 - `reviewers` — reviewers, author, admin
 - `author_admin` — author + admin only
 
-`filterCommentsForUser()` runs **before** Claude. View-only digests therefore cannot leak Legal/Security threads. Demo with Casey vs Maya on the same page.
+`filterCommentsForUser()` runs **before** Claude. View-only digests therefore cannot leak Legal/Security threads. Try Casey vs Maya on the same page.
 
 ---
 
@@ -128,7 +127,7 @@ Claude output is non-deterministic — expect occasional misses; the cases docum
 ## Known limitations
 
 - No real auth, Slack, email, or database.
-- In-memory state resets when the Railway process sleeps/restarts (use **Reset demo data** / seed reload).
+- In-memory state resets when the Railway process sleeps/restarts (use **Reset workspace** / seed reload).
 - Digest quality depends on the model; JSON parsing is best-effort.
 - Approving “pins” the version under review; multi-round review UX is intentionally thin for V1.
 - PDF extract / generic `/api/ask` utilities remain from the starter but are not the Pagewell product surface.
@@ -137,6 +136,19 @@ Claude output is non-deterministic — expect occasional misses; the cases docum
 
 ## Deploy notes
 
-- **Frontend:** Grok Build publish of `/frontend`
-- **Backend:** Railway, Root Directory `backend`, `CLIENT_ORIGIN` includes `https://prototype.apps.grok.bot`
-- Production API base URL is in `frontend/src/api.ts` (Grok Build strips `.env.production`)
+### Frontend — Vercel
+
+1. Push `main` to GitHub (`shannentuples/prototype`).
+2. [vercel.com/new](https://vercel.com/new) → Import that repo.
+3. Leave **Root Directory** empty (repo root). The root `vercel.json` builds the Vite app from the workspace.
+4. Deploy. Copy the production URL (e.g. `https://something.vercel.app`).
+5. Optional: set a custom domain in Vercel → Project → Settings → Domains.
+
+Production builds already call Railway via `frontend/src/api.ts` (no Vercel env vars required).
+
+### Backend — Railway
+
+1. Service Root Directory: `backend`
+2. Redeploy latest `main` so `/health` reports `pagewell-backend` / `pagewell-v1.3` (CORS allows `*.vercel.app`).
+3. Keep `ANTHROPIC_API_KEY` set.
+4. Optional: set `CLIENT_ORIGIN` to your exact Vercel URL; not required for `*.vercel.app` hosts after v1.3.

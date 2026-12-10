@@ -10,6 +10,10 @@ import express from "express";
 
 import { createRejectCrossSiteWrites } from "./middleware/demoUser.js";
 import {
+  isAllowedBrowserOrigin,
+  parseClientOrigins,
+} from "./middleware/origins.js";
+import {
   askRateLimit,
   extractRateLimit,
   requireApiToken,
@@ -26,22 +30,12 @@ app.set("trust proxy", 1);
 
 const port = Number(process.env.PORT ?? 4000);
 
-const clientOrigins = (
-  process.env.CLIENT_ORIGIN ??
-  "http://localhost:5173,http://127.0.0.1:5173,https://prototype.apps.grok.bot"
-)
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const clientOrigins = parseClientOrigins(process.env.CLIENT_ORIGIN);
 
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin) {
-        callback(null, true);
-        return;
-      }
-      if (clientOrigins.includes(origin) || clientOrigins.includes("*")) {
+      if (isAllowedBrowserOrigin(origin, clientOrigins, { allowMissing: true })) {
         callback(null, true);
         return;
       }
@@ -62,7 +56,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "pagewell-backend",
-    version: "pagewell-v1.2",
+    version: "pagewell-v1.3",
     hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
   });
 });
@@ -71,7 +65,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "pagewell-backend",
-    version: "pagewell-v1.2",
+    version: "pagewell-v1.3",
     hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
   });
 });
