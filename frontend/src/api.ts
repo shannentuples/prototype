@@ -211,87 +211,14 @@ export async function fetchAdminAudit(): Promise<{ events: AuditEvent[] }> {
   return readJson(response);
 }
 
-const DIGEST_COOLDOWN_MS = 90_000;
-const DIGEST_MAX_PER_HOUR = 4;
-const DIGEST_LAST_KEY = "pagewell_digest_last_ms";
-const DIGEST_LOG_KEY = "pagewell_digest_log";
-
-function readDigestLog(): number[] {
-  try {
-    const raw = sessionStorage.getItem(DIGEST_LOG_KEY);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    if (!Array.isArray(parsed)) return [];
-    const cutoff = Date.now() - 60 * 60 * 1000;
-    return parsed.filter(
-      (value): value is number =>
-        typeof value === "number" && value >= cutoff,
-    );
-  } catch {
-    return [];
-  }
-}
-
-function writeDigestLog(times: number[]): void {
-  try {
-    sessionStorage.setItem(DIGEST_LOG_KEY, JSON.stringify(times));
-  } catch {
-    // ignore
-  }
-}
-
-/** Client-side gate so public visitors cannot spam Claude digests. */
-export function getDigestGateState(): {
-  allowed: boolean;
-  retryAfterMs: number;
-  remainingThisHour: number;
-} {
-  const now = Date.now();
-  let last = 0;
-  try {
-    last = Number(sessionStorage.getItem(DIGEST_LAST_KEY) || "0") || 0;
-  } catch {
-    last = 0;
-  }
-  const log = readDigestLog();
-  const sinceCooldown = now - last;
-  const cooldownLeft = Math.max(0, DIGEST_COOLDOWN_MS - sinceCooldown);
-  const remainingThisHour = Math.max(0, DIGEST_MAX_PER_HOUR - log.length);
-  const retryAfterMs =
-    remainingThisHour <= 0
-      ? Math.max(cooldownLeft, (log[0] ?? now) + 60 * 60 * 1000 - now)
-      : cooldownLeft;
-  return {
-    allowed: cooldownLeft === 0 && remainingThisHour > 0,
-    retryAfterMs,
-    remainingThisHour,
-  };
-}
-
+/** Digests are rate-limited on the API host, not in the browser. */
 export async function generateDigest(pageId: string): Promise<DigestResponse> {
-  const gate = getDigestGateState();
-  if (!gate.allowed) {
-    const seconds = Math.ceil(gate.retryAfterMs / 1000);
-    throw new ApiError(
-      `Digest limit reached for this browser session. Try again in about ${seconds}s.`,
-      429,
-    );
-  }
-
   const response = await fetch(apiUrl(`/api/pages/${pageId}/digest`), {
     method: "POST",
     headers: headers(true),
     body: JSON.stringify({}),
   });
-  const data = await readJson<DigestResponse>(response);
-
-  const now = Date.now();
-  try {
-    sessionStorage.setItem(DIGEST_LAST_KEY, String(now));
-  } catch {
-    // ignore
-  }
-  writeDigestLog([...readDigestLog(), now]);
-  return data;
+  return readJson(response);
 }
 
 export async function rateDigest(

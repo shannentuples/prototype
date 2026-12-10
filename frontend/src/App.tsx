@@ -14,7 +14,6 @@ import {
   fetchPageDetail,
   fetchWorkspace,
   generateDigest,
-  getDigestGateState,
   getSessionToken,
   rateDigest,
   requestReview,
@@ -45,7 +44,6 @@ function App() {
   const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [adminAudit, setAdminAudit] = useState<AuditEvent[] | null>(null);
   const [digest, setDigest] = useState<DigestResponse | null>(null);
-  const [digestGateTick, setDigestGateTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -62,18 +60,6 @@ function App() {
     () => users.find((u) => u.id === userId) ?? null,
     [users, userId],
   );
-  const digestGate = useMemo(
-    () => getDigestGateState(),
-    [digestGateTick],
-  );
-
-  useEffect(() => {
-    if (digestGate.allowed) return;
-    const timer = window.setTimeout(() => {
-      setDigestGateTick((value) => value + 1);
-    }, Math.min(Math.max(digestGate.retryAfterMs, 1000), 15_000));
-    return () => window.clearTimeout(timer);
-  }, [digestGate.allowed, digestGate.retryAfterMs]);
 
   async function loadWorkspace() {
     const data = await fetchWorkspace();
@@ -213,19 +199,11 @@ function App() {
 
   async function onDigest() {
     if (!pageId) return;
-    const gate = getDigestGateState();
-    if (!gate.allowed) {
-      setError(
-        `Digest cooldown active — try again in about ${Math.ceil(gate.retryAfterMs / 1000)}s (${gate.remainingThisHour} left this hour).`,
-      );
-      return;
-    }
     setBusy("digest");
     setError(null);
     try {
       const result = await generateDigest(pageId);
       setDigest(result);
-      setDigestGateTick((value) => value + 1);
     } catch (err) {
       handleApiFailure(err, "Digest failed");
     } finally {
@@ -569,17 +547,14 @@ function App() {
                   <button
                     type="button"
                     onClick={() => void onDigest()}
-                    disabled={busy !== null || !digestGate.allowed}
+                    disabled={busy !== null}
                   >
-                    {digestGate.allowed
-                      ? "Generate digest (Claude)"
-                      : `Digest cooling down (${Math.ceil(digestGate.retryAfterMs / 1000)}s)`}
+                    Generate digest
                   </button>
                 </div>
                 <p className="meta">
                   Groups duplicates and conflicts from comments you can see.
-                  Never approves on its own · {digestGate.remainingThisHour}{" "}
-                  remaining this hour
+                  Uses Claude; never approves on its own.
                 </p>
                 {digest ? (
                   <>
@@ -707,6 +682,12 @@ function App() {
                   ))}
                 </ul>
               </section>
+
+              <p className="disclaimer data-note">
+                Workspace pages, comments, and audit history load from the
+                Pagewell API. Feedback digests send visible comment text to
+                Claude to summarize.
+              </p>
             </>
           )}
         </main>

@@ -367,6 +367,11 @@ button:disabled {
   font-size: 0.92rem;
 }
 
+.data-note {
+  color: var(--muted);
+  max-width: 52rem;
+}
+
 @media (max-width: 860px) {
   .layout {
     grid-template-columns: 1fr;
