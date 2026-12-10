@@ -4,7 +4,6 @@ node_modules/
 # Builds
 dist/
 build/
-.vercel/
 
 # Env files (commit *.example and non-secret production Vite config)
 .env

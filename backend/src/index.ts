@@ -26,7 +26,7 @@ const port = Number(process.env.PORT ?? 4000);
 
 // Comma-separated list so you can allow localhost + your Vercel URL.
 // Include both localhost and 127.0.0.1 locally — browsers treat them as different origins.
-// Example: CLIENT_ORIGIN=http://localhost:5173,https://your-app.vercel.app
+// Example: CLIENT_ORIGIN=http://localhost:5173,https://prototype.apps.grok.bot
 const clientOrigins = (
   process.env.CLIENT_ORIGIN ??
   "http://localhost:5173,http://127.0.0.1:5173"
