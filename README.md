@@ -58,16 +58,16 @@ npm run evals          # citation unit test + digest labeled scoring (needs Clau
 npm run evals:smoke    # health, session, ACL smoke checks
 ```
 
-**Latest results** (local API with Claude key, **Dec 10, 2026**, America/Phoenix):
+**Latest results** (Railway production, **Dec 10, 2026**, America/Phoenix):
 
 | Suite / metric | Result |
 | --- | --- |
-| `npm run evals` overall | **91 / 93 checks passed — 98%** |
+| `npm run evals` overall | **88 / 92 checks passed — 96%** |
 | Conflicts caught | **13 / 13 — 100%** |
-| Flagged conflicts that are real | **22 / 22 — 100%** |
-| Duplicate grouping | **14 / 16 — 88%** |
+| Flagged conflicts that are real | **21 / 21 — 100%** |
+| Duplicate grouping | **12 / 16 — 75%** |
 | Citation validity | **29 / 29 — 100%** |
-| Average cost per digest | **$0.009483** (n=29) |
+| Average cost per digest | **$0.0093** (n=29) |
 | `npm run evals:smoke` | **7 / 7 passed** (prior run) |
 
 Claude output varies; occasional misses on duplicate grouping are expected.
