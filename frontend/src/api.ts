@@ -74,7 +74,18 @@ export class ApiError extends Error {
 }
 
 async function readJson<T>(response: Response): Promise<T> {
-  const data = (await response.json()) as T & { error?: string };
+  const raw = await response.text();
+  let data: T & { error?: string };
+  try {
+    data = JSON.parse(raw) as T & { error?: string };
+  } catch {
+    throw new ApiError(
+      response.status === 404
+        ? "API route missing — redeploy the Railway backend (still on the old starter)."
+        : `API returned non-JSON (${response.status}). Redeploy Railway if this persists.`,
+      response.status,
+    );
+  }
   if (!response.ok) {
     throw new ApiError(
       data.error || `Request failed (${response.status})`,

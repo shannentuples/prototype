@@ -226,11 +226,23 @@ function App() {
     }
   }
 
-  if (!ready && !error) {
+  if (!ready) {
     return (
       <div className="shell unlock-shell">
         <p className="brand">Pagewell</p>
-        <p className="meta">Starting demo session…</p>
+        {error ? (
+          <>
+            <p className="error">{error}</p>
+            <p className="meta">
+              If you just shipped the frontend, redeploy the Railway{" "}
+              <strong>backend</strong> from <code>main</code> (Root Directory ={" "}
+              <code>backend</code>). Health should say{" "}
+              <code>pagewell-backend</code>, not <code>interview-ai-backend</code>.
+            </p>
+          </>
+        ) : (
+          <p className="meta">Starting demo session…</p>
+        )}
       </div>
     );
   }

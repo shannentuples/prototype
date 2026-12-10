@@ -9,6 +9,8 @@ RUN npm install
 
 COPY tsconfig.json ./
 COPY src ./src
+# Seed JSON must ship with the image (store loads ../data/seed.json from dist/).
+COPY data ./data
 
 RUN npm run build
 
