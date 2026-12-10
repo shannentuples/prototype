@@ -20,7 +20,7 @@ Take-home style prototype on top of the interview starter: **React + Vite** fron
 | Permissions on comments + digest inputs | **REAL** backend filtering by role |
 | AI feedback digest | **REAL** Claude API call (`POST /api/pages/:id/digest`) |
 | Slack reminders panel | **MOCKED** strings generated from pending/overdue reviewers |
-| Auth | **Demo sessions**: access code unlocks, server mints a signed Bearer token per persona (user switcher still works) |
+| Auth | **Demo sessions**: server mints a signed Bearer token per persona (user switcher); abuse control is **per-IP rate limits** |
 | Database | **None** — process memory; `POST /api/demo/reset` reloads seed |
 
 ---
@@ -48,7 +48,6 @@ Take-home style prototype on top of the interview starter: **React + Vite** fron
 ```bash
 npm install
 cp backend/.env.example backend/.env   # set ANTHROPIC_API_KEY
-# On Railway also set PAGEWELL_ACCESS_CODE (enter the same code in the UI)
 npm run dev                            # backend :4000 + frontend :5173
 ```
 

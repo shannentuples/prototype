@@ -1,6 +1,7 @@
 /**
  * Pagewell API client.
- * Auth: server-minted Bearer session (not a client-picked X-User-Id).
+ * Auth: server-minted Bearer session (user switcher re-mints via /session/switch).
+ * No shared access code — public demo relies on per-IP rate limits.
  */
 import type {
   AuditEvent,
@@ -14,7 +15,6 @@ import type {
 const RAILWAY_API_BASE =
   "https://prototype-production-205b8128.up.railway.app";
 
-const ACCESS_KEY = "pagewell_access_code";
 const SESSION_KEY = "pagewell_session_token";
 
 const API_BASE = (
@@ -24,30 +24,6 @@ const API_BASE = (
 
 export function getApiBaseLabel(): string {
   return API_BASE || "(same origin / Vite proxy)";
-}
-
-export function getAccessCode(): string {
-  try {
-    return (sessionStorage.getItem(ACCESS_KEY) || "").trim();
-  } catch {
-    return "";
-  }
-}
-
-export function setAccessCode(code: string): void {
-  try {
-    sessionStorage.setItem(ACCESS_KEY, code.trim());
-  } catch {
-    // ignore
-  }
-}
-
-export function clearAccessCode(): void {
-  try {
-    sessionStorage.removeItem(ACCESS_KEY);
-  } catch {
-    // ignore
-  }
 }
 
 export function getSessionToken(): string {
@@ -90,33 +66,22 @@ function headers(json = false, withSession = true): HeadersInit {
 
 export class ApiError extends Error {
   status: number;
-  needsAccessCode: boolean;
 
-  constructor(message: string, status: number, needsAccessCode = false) {
+  constructor(message: string, status: number) {
     super(message);
     this.status = status;
-    this.needsAccessCode = needsAccessCode;
   }
 }
 
 async function readJson<T>(response: Response): Promise<T> {
-  const data = (await response.json()) as T & {
-    error?: string;
-    needsAccessCode?: boolean;
-  };
+  const data = (await response.json()) as T & { error?: string };
   if (!response.ok) {
     throw new ApiError(
       data.error || `Request failed (${response.status})`,
       response.status,
-      Boolean(data.needsAccessCode) || response.status === 401,
     );
   }
   return data;
-}
-
-export async function fetchAccessStatus(): Promise<{ accessRequired: boolean }> {
-  const response = await fetch(apiUrl("/api/access"));
-  return readJson(response);
 }
 
 export type SessionBootstrap = {
@@ -128,18 +93,14 @@ export type SessionBootstrap = {
   pages: PageSummary[];
 };
 
-/** Unlock + choose initial persona — server mints the session. */
-export async function createSession(
-  accessCode: string,
-  userId: string,
-): Promise<SessionBootstrap> {
+/** Start a signed session for a seed persona. */
+export async function createSession(userId: string): Promise<SessionBootstrap> {
   const response = await fetch(apiUrl("/api/session"), {
     method: "POST",
     headers: headers(true, false),
-    body: JSON.stringify({ accessCode, userId }),
+    body: JSON.stringify({ userId }),
   });
   const data = await readJson<SessionBootstrap>(response);
-  setAccessCode(accessCode);
   setSessionToken(data.token);
   return data;
 }

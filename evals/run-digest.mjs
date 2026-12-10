@@ -17,13 +17,11 @@ const API_BASE = (process.env.API_BASE_URL || "http://localhost:4000").replace(
   /\/$/,
   "",
 );
-const ACCESS = (process.env.PAGEWELL_ACCESS_CODE || "").trim();
-
 async function mintSession(userId) {
   const response = await fetch(`${API_BASE}/api/session`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ accessCode: ACCESS || undefined, userId }),
+    body: JSON.stringify({ userId }),
   });
   const data = await response.json();
   if (!response.ok) {

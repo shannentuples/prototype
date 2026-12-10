@@ -1,17 +1,11 @@
 /**
  * Signed demo sessions.
- *
- * Interview talking point: the browser never "is" a user by picking an id.
- * It asks the server to mint a short-lived signed token for a known seed user
- * after presenting the shared demo access code. Spoofing X-User-Id does nothing.
+ * The user switcher asks the server to mint a short-lived signed token for a
+ * known seed user. Spoofing X-User-Id does nothing — routes require Bearer.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { RequestHandler } from "express";
 
-import {
-  expectedAccessCode,
-  isHostedDeploy,
-} from "./access.js";
 import { requireUser } from "../store.js";
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
@@ -30,12 +24,10 @@ declare global {
 }
 
 function sessionSecret(): string {
-  const explicit = process.env.PAGEWELL_SESSION_SECRET?.trim();
-  if (explicit) return explicit;
-  const access = expectedAccessCode();
-  if (access) return `pagewell-session:${access}`;
-  // Local-only fallback so `npm run dev` works without env.
-  return "pagewell-local-dev-session-secret";
+  return (
+    process.env.PAGEWELL_SESSION_SECRET?.trim() ||
+    "pagewell-local-dev-session-secret"
+  );
 }
 
 function b64url(input: Buffer | string): string {
@@ -82,39 +74,19 @@ export function verifySessionToken(token: string): SessionPayload {
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
     throw Object.assign(new Error("Invalid session signature"), { status: 401 });
   }
-  const payload = JSON.parse(fromB64url(payloadPart).toString("utf8")) as SessionPayload;
+  const payload = JSON.parse(
+    fromB64url(payloadPart).toString("utf8"),
+  ) as SessionPayload;
   if (!payload?.userId || typeof payload.exp !== "number") {
     throw Object.assign(new Error("Invalid session payload"), { status: 401 });
   }
   if (Date.now() > payload.exp) {
-    throw Object.assign(new Error("Session expired — unlock again."), {
+    throw Object.assign(new Error("Session expired — refresh the page."), {
       status: 401,
     });
   }
   requireUser(payload.userId);
   return payload;
-}
-
-export function assertAccessCode(provided: unknown): void {
-  const expected = expectedAccessCode();
-  if (!expected) {
-    if (isHostedDeploy()) {
-      throw Object.assign(
-        new Error(
-          "Server misconfigured: set PAGEWELL_ACCESS_CODE on Railway.",
-        ),
-        { status: 503, needsAccessCode: true },
-      );
-    }
-    return;
-  }
-  const code = typeof provided === "string" ? provided.trim() : "";
-  if (!code || code !== expected) {
-    throw Object.assign(new Error("Demo access code required."), {
-      status: 401,
-      needsAccessCode: true,
-    });
-  }
 }
 
 /** Require a Bearer session minted by this server. Ignores X-User-Id. */
@@ -123,8 +95,7 @@ export const attachSessionUser: RequestHandler = (req, res, next) => {
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!token) {
     res.status(401).json({
-      error: "Missing demo session. Unlock with the access code first.",
-      needsAccessCode: true,
+      error: "Missing demo session. Refresh the page to start one.",
     });
     return;
   }
@@ -139,9 +110,6 @@ export const attachSessionUser: RequestHandler = (req, res, next) => {
       error && typeof error === "object" && "status" in error
         ? Number((error as { status: number }).status) || 401
         : 401;
-    res.status(status).json({
-      error: message,
-      needsAccessCode: true,
-    });
+    res.status(status).json({ error: message });
   }
 };

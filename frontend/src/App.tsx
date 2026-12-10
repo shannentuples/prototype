@@ -5,19 +5,15 @@
 import { useEffect, useMemo, useState } from "react";
 
 import {
-  ApiError,
-  clearAccessCode,
   clearSession,
   createSession,
   decideReview,
   editPage,
-  fetchAccessStatus,
   fetchAdminAudit,
   fetchPageAudit,
   fetchPageDetail,
   fetchWorkspace,
   generateDigest,
-  getAccessCode,
   getApiBaseLabel,
   getSessionToken,
   rateDigest,
@@ -51,6 +47,7 @@ function App() {
   const [digest, setDigest] = useState<DigestResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   const [editDraft, setEditDraft] = useState("");
   const [editing, setEditing] = useState(false);
 
@@ -59,12 +56,6 @@ function App() {
   const [dueDate, setDueDate] = useState("2026-12-20");
   const [ruleType, setRuleType] = useState<"all" | "n_of_m">("all");
   const [ruleN, setRuleN] = useState(2);
-  const [accessRequired, setAccessRequired] = useState(false);
-  const [unlocked, setUnlocked] = useState(
-    () => Boolean(getSessionToken()) || (!import.meta.env.PROD && !getAccessCode()),
-  );
-  const [accessInput, setAccessInput] = useState(() => getAccessCode());
-  const [unlockUserId, setUnlockUserId] = useState("u_maya");
 
   const viewer = useMemo(
     () => users.find((u) => u.id === userId) ?? null,
@@ -81,19 +72,7 @@ function App() {
     if (!pageId && data.pages[0]) setPageId(data.pages[0].id);
   }
 
-  function lockDemo(message: string) {
-    clearSession();
-    clearAccessCode();
-    setUnlocked(false);
-    setAccessRequired(true);
-    setError(message);
-  }
-
   function handleApiFailure(err: unknown, fallback: string) {
-    if (err instanceof ApiError && err.needsAccessCode) {
-      lockDemo("Enter the demo access code to continue.");
-      return;
-    }
     setError(err instanceof Error ? err.message : fallback);
   }
 
@@ -115,60 +94,36 @@ function App() {
   }
 
   useEffect(() => {
-    // Fail closed in production until we know access rules + have a session.
-    if (import.meta.env.PROD) {
-      setAccessRequired(true);
-      if (!getSessionToken()) setUnlocked(false);
-    }
+    const startId = sessionStorage.getItem(USER_KEY) || "u_maya";
+    const boot = getSessionToken()
+      ? loadWorkspace().then(() => undefined)
+      : createSession(startId).then((session) => {
+          setWorkspace(session.workspace);
+          setUsers(session.users);
+          setPages(session.pages);
+          setUserId(session.user.id);
+          sessionStorage.setItem(USER_KEY, session.user.id);
+          if (!pageId && session.pages[0]) setPageId(session.pages[0].id);
+        });
 
-    fetchAccessStatus()
-      .then((status) => {
-        setAccessRequired(status.accessRequired);
-        if (!status.accessRequired) {
-          // Local open mode: mint a session with empty access code.
-          if (!getSessionToken()) {
-            createSession("", userId)
-              .then((boot) => {
-                setWorkspace(boot.workspace);
-                setUsers(boot.users);
-                setPages(boot.pages);
-                setUserId(boot.user.id);
-                setUnlocked(true);
-                if (!pageId && boot.pages[0]) setPageId(boot.pages[0].id);
-              })
-              .catch((err) => handleApiFailure(err, "Could not start local session"));
-          } else {
-            setUnlocked(true);
-          }
-          return;
-        }
-        setUnlocked(Boolean(getSessionToken()));
-      })
-      .catch(() => {
-        setAccessRequired(true);
-        if (!getSessionToken()) setUnlocked(false);
+    boot
+      .then(() => setReady(true))
+      .catch((err) => {
+        clearSession();
+        handleApiFailure(err, "Could not start demo session");
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (!unlocked) return;
-    if (!getSessionToken()) return;
-    loadWorkspace().catch((err) =>
-      handleApiFailure(err, "Failed to load workspace"),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unlocked]);
-
-  useEffect(() => {
-    if (!pageId || !unlocked || !getSessionToken()) return;
+    if (!ready || !pageId || !getSessionToken()) return;
     setBusy("load");
     setError(null);
     loadDetail(pageId)
       .catch((err) => handleApiFailure(err, "Failed to load page"))
       .finally(() => setBusy(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, unlocked, userId]);
+  }, [pageId, ready, userId]);
 
   const reviewers = users.filter((u) => u.role === "reviewer");
 
@@ -271,70 +226,11 @@ function App() {
     }
   }
 
-  async function onUnlock(event: React.FormEvent) {
-    event.preventDefault();
-    setError(null);
-    setBusy("unlock");
-    try {
-      const boot = await createSession(accessInput, unlockUserId);
-      setWorkspace(boot.workspace);
-      setUsers(boot.users);
-      setPages(boot.pages);
-      setUserId(boot.user.id);
-      sessionStorage.setItem(USER_KEY, boot.user.id);
-      if (!pageId && boot.pages[0]) setPageId(boot.pages[0].id);
-      setUnlocked(true);
-    } catch (err) {
-      clearSession();
-      clearAccessCode();
-      setUnlocked(false);
-      handleApiFailure(err, "Access code rejected");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  if (accessRequired && !unlocked) {
+  if (!ready && !error) {
     return (
       <div className="shell unlock-shell">
-        <form className="panel unlock-card" onSubmit={onUnlock}>
-          <p className="brand">Pagewell</p>
-          <h1>Demo access</h1>
-          <p className="meta">
-            Share this link publicly, but keep the access code private to your
-            reviewers. After unlock, the server mints a signed session for the
-            persona you pick — the browser cannot forge identities.
-          </p>
-          {error ? <p className="error">{error}</p> : null}
-          <label className="field">
-            Access code
-            <input
-              type="password"
-              value={accessInput}
-              onChange={(event) => setAccessInput(event.target.value)}
-              autoComplete="off"
-              required
-            />
-          </label>
-          <label className="field">
-            Start as
-            <select
-              value={unlockUserId}
-              onChange={(event) => setUnlockUserId(event.target.value)}
-            >
-              <option value="u_maya">Maya Chen (author)</option>
-              <option value="u_jordan">Jordan Blake (Legal reviewer)</option>
-              <option value="u_sam">Sam Okonkwo (Security reviewer)</option>
-              <option value="u_priya">Priya Nair (Ops reviewer)</option>
-              <option value="u_elena">Elena Vos (HR reviewer)</option>
-              <option value="u_alex">Alex Rivera (admin)</option>
-              <option value="u_casey">Casey Nguyen (view-only)</option>
-            </select>
-          </label>
-          <button type="submit" disabled={busy !== null || !accessInput.trim()}>
-            Unlock demo
-          </button>
-        </form>
+        <p className="brand">Pagewell</p>
+        <p className="meta">Starting demo session…</p>
       </div>
     );
   }

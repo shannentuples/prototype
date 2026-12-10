@@ -7,15 +7,10 @@ import { Router } from "express";
 
 import {
   digestRateLimit,
-  expectedAccessCode,
-  isHostedDeploy,
   pagewellWriteRateLimit,
+  sessionRateLimit,
 } from "../middleware/access.js";
-import {
-  assertAccessCode,
-  attachSessionUser,
-  mintSessionToken,
-} from "../middleware/session.js";
+import { attachSessionUser, mintSessionToken } from "../middleware/session.js";
 import {
   canEditPage,
   canRequestReview,
@@ -43,20 +38,12 @@ import type { ApprovalRule } from "../types.js";
 
 export const pagewellRouter = Router();
 
-/** Lets the UI know whether a demo access code is required (no secret returned). */
-pagewellRouter.get("/access", (_req, res) => {
-  res.json({
-    accessRequired: Boolean(expectedAccessCode()) || isHostedDeploy(),
-  });
-});
-
 /**
- * Mint a signed session after the shared demo access code.
- * Body: { accessCode?, userId }
+ * Mint a signed session for a known seed user (rate-limited).
+ * Body: { userId }
  */
-pagewellRouter.post("/session", pagewellWriteRateLimit, (req, res) => {
+pagewellRouter.post("/session", sessionRateLimit, (req, res) => {
   try {
-    assertAccessCode(req.body?.accessCode);
     const userId =
       typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
     if (!userId) {
@@ -84,8 +71,8 @@ pagewellRouter.post("/session", pagewellWriteRateLimit, (req, res) => {
 pagewellRouter.use(attachSessionUser);
 pagewellRouter.use(pagewellWriteRateLimit);
 
-/** Switch persona: requires a valid session (proves prior unlock). */
-pagewellRouter.post("/session/switch", (req, res) => {
+/** Switch persona: requires a valid session. */
+pagewellRouter.post("/session/switch", sessionRateLimit, (req, res) => {
   try {
     const userId =
       typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
@@ -380,12 +367,6 @@ function sendError(res: import("express").Response, error: unknown) {
     error && typeof error === "object" && "status" in error
       ? Number((error as { status: number }).status) || 500
       : 500;
-  const needsAccessCode = Boolean(
-    error &&
-      typeof error === "object" &&
-      "needsAccessCode" in error &&
-      (error as { needsAccessCode?: boolean }).needsAccessCode,
-  );
   const message = error instanceof Error ? error.message : "Request failed";
-  res.status(status).json({ error: message, needsAccessCode });
+  res.status(status).json({ error: message });
 }
