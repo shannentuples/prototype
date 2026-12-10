@@ -5,27 +5,28 @@
     "description": "Backend /health returns ok: true"
   },
   {
-    "id": "ask-rejects-empty",
-    "type": "ask",
-    "description": "Empty prompt should return 400",
-    "prompt": "",
-    "expectStatus": 400
+    "id": "session-maya",
+    "type": "session",
+    "description": "Mint a signed session for Maya",
+    "userId": "u_maya",
+    "expectStatus": 200
   },
   {
-    "id": "ask-echo-keyword",
-    "type": "ask",
-    "description": "Claude should mention the keyword INTERVIEW_OK in its answer",
-    "prompt": "Reply with exactly one short sentence that includes the token INTERVIEW_OK and nothing sensitive.",
+    "id": "casey-workspace-hides-irp",
+    "type": "workspace",
+    "description": "Casey sees Company Policies pages only; IRP counted as hidden",
+    "userId": "u_casey",
     "expectStatus": 200,
-    "expectIncludes": ["INTERVIEW_OK"],
-    "requiresAnthropicKey": true
+    "expectHiddenMin": 1,
+    "expectPageIds": ["page_isp", "page_vrp", "page_rwp"],
+    "expectMissingPageIds": ["page_irp"]
   },
   {
-    "id": "extract-pdf-text",
-    "type": "extract",
-    "description": "PDF fixture should extract the phrase Hello Interview PDF",
-    "fixture": "fixtures/hello.pdf",
-    "expectStatus": 200,
-    "expectIncludes": ["Hello Interview PDF"]
+    "id": "casey-irp-digest-forbidden",
+    "type": "digest-forbidden",
+    "description": "Casey digest on Incident Response Playbook returns 403",
+    "userId": "u_casey",
+    "pageId": "page_irp",
+    "expectStatus": 403
   }
 ]

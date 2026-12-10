@@ -1,164 +1,139 @@
-# Pagewell — Review & Approvals (V1)
+# Pagewell Review & Approvals (V1 prototype): trusted sign-off for internal policy documents.
 
-Take-home style prototype on top of the interview starter: **React + Vite** frontend (**Vercel**), **Express + TypeScript** backend (**Railway**), **Claude** for an AI feedback digest.
-
-**Product (fictional):** Pagewell — docs/wiki SaaS.  
-**Feature:** Review & Approvals for internal policy documents (policy sign-off).  
-**Workspace seed:** Brightline Insurance (Business plan).
-
-**API:** Railway (`frontend/src/api.ts` points production at your Railway host).
+**Live app:** https://prototype-pagewell.vercel.app  
+**GitHub:** https://github.com/shannentuples/prototype
 
 ---
 
-## What is REAL vs MOCKED
+## The problem
+
+Policy reviews stall when feedback is scattered, conflicting, or hard to prove later. Teams need a clear record of who signed off on which version — and who was blocked from sensitive pages.
+
+**Who it’s for:** Business-plan teams that need provable sign-off on internal policies (Legal, Security, Ops, authors).
+
+---
+
+## Demo script (~60 seconds)
+
+Matches the in-app **Demo guide**:
+
+1. As **Maya**, open *Information Security Policy* and **Generate digest**.
+2. Switch to **Casey**: the restricted Security page (*Incident Response Playbook*) is hidden; digest only works on pages she can open.
+3. Switch to **Sam** and **Approve this version**.
+4. Switch back to **Maya**, **Edit page**, save — approval clears and the review restarts for the new version.
+
+Persona switcher is in the header. **Reset workspace** (admin) reloads the seed if the shared demo state drifts.
+
+---
+
+## What’s REAL vs MOCKED
 
 | Piece | Real / Mocked |
 | --- | --- |
-| Users, pages, versions, comments, reviews | **MOCKED** JSON seed (`backend/data/seed.json`), in-memory store |
-| Request review / approve / edit / audit | **REAL** app logic on the Express API (not a hard-coded UI fake) |
-| Permissions | **REAL** workspace / space / page access (View → Full); no per-comment ACLs |
-| AI feedback digest | **REAL** Claude API call (`POST /api/pages/:id/digest`) after page-access check |
-| Slack reminders panel | **MOCKED** strings generated from pending/overdue reviewers |
-| Auth | **Demo sessions**: server mints a signed Bearer token per persona (user switcher); abuse control is **per-IP rate limits** |
-| Database | **None** — process memory; `POST /api/workspace/reset` (and `/api/demo/reset`) reloads seed |
+| Users, pages, versions, comments, reviews | **MOCKED** seed (`backend/data/seed.json`), in-memory store |
+| Request review / approve / edit / audit | **REAL** Express API logic |
+| Page access (View → Full) | **REAL** ACL; list/detail/digest enforce it |
+| AI feedback digest | **REAL** Claude call after access check |
+| Slack reminders panel | **MOCKED** strings from pending/overdue reviewers |
+| Auth | **Demo sessions** — signed Bearer token per persona; per-IP rate limits |
+| Database | **None** — memory only; reset reloads seed |
 
 ---
 
-## Demo script (step by step)
+## How the AI digest works
 
-1. Open the app (local `http://127.0.0.1:5173` or your Vercel URL).
-2. Confirm header brand **Pagewell** and workspace **Brightline Insurance**.
-3. **Signed in as → Maya Chen (author).** Open *Information Security Policy v3*.
-4. Note the **Changed since approval** banner (v3 edited after v2 was approved).
-5. Scroll **Reviewer tracker** — mixed pending / approved / changes requested; due date may show **overdue**.
-6. Open **Request review**, pick Legal + Security + Ops, due date, rule **All must approve**, submit.
-7. Switch to **Jordan Blake (Legal reviewer)** → **Request changes** or **Approve this version**.
-8. Switch back to Maya → **Edit page**, change retention wording, save → review clears, banner/status update (system-set status).
-9. Open **AI feedback digest** → **Generate digest**. Confirm duplicate groups + conflicts cite comment IDs.
-10. Switch to **Casey Nguyen (view-only)** — Incident Response Playbook is hidden; digests only run on pages she can open; she still sees every comment on those pages.
-11. Switch to **Alex Rivera (admin)** → see **Admin audit (all pages)**.
-12. Check **Slack reminders** on a page with pending/overdue reviewers.
-13. Optional: **Reset workspace** in the sidebar to reload the seed.
+- Groups near-duplicate comments, flags conflicts, lists unresolved items.
+- **Never approves** and never recommends approval (prompt + UI disclaimer).
+- Each digest item cites **source comment IDs** so reviewers can jump to the originals.
+- Runs only after a **page-access check**. Users without access get **403**; Claude is not called. Digests include all comments on pages the user can open.
 
 ---
 
-## How to run locally
+## Evaluation
+
+Labeled cases in `evals/digest-cases.json` score the live digest: expected duplicate groups, conflicts, and the Casey → Incident Response Playbook **403 / no Claude call** path.
 
 ```bash
-npm install
-cp backend/.env.example backend/.env   # set ANTHROPIC_API_KEY
-npm run dev                            # backend :4000 + frontend :5173
+npm run evals          # digest labeled scoring (needs Claude on the API)
+npm run evals:smoke    # health, session, ACL smoke checks
 ```
 
-```bash
-curl http://localhost:4000/health
-npm run evals          # legacy health/ask/extract smoke tests
-npm run evals:digest   # AI digest labeled scoring (needs Claude key)
-```
+**Latest results** (API: Railway production, **Dec 10, 2026**, America/Phoenix):
 
----
+| Suite | Result |
+| --- | --- |
+| `npm run evals` (digest) | **19 / 20 checks passed — 95%** (1 non-deterministic miss on a Vendor Risk conflict grouping) |
+| `npm run evals:smoke` | **4 / 4 passed** |
 
-## Architecture
-
-```
-Browser (Pagewell UI on Vercel)
-   │  Bearer session (persona switcher)
-   ▼
-Express on Railway (/api/…)  ──► in-memory store (from seed.json)
-   │
-   ├─ permissions.resolvePageAccess()  (workspace / space / page)
-   └─ Claude (digest only; never auto-approves; skipped on 403)
-```
-
-### Key backend files
-
-- `backend/data/seed.json` — Brightline dummy workspace, spaces, ACL grants
-- `backend/src/store.ts` — mutations, status recompute, Slack mock lines
-- `backend/src/permissions.ts` — page-level access (View / Comment / Edit / Full)
-- `backend/src/services/digest.ts` — Claude prompt + JSON parse
-- `backend/src/routes/pagewell.ts` — REST API
-
-### Key frontend files
-
-- `frontend/src/App.tsx` — full clickable flows
-- `frontend/src/api.ts` — API client + Railway production base URL
-
-### Useful API routes
-
-- `GET /api/workspace` — workspace, users, pages
-- `GET /api/pages/:id` — page detail for current user
-- `POST /api/pages/:id/request-review`
-- `POST /api/pages/:id/decide` — `{ decision: "approved" | "changes_requested" }`
-- `POST /api/pages/:id/edit` — new version; restarts review
-- `POST /api/pages/:id/digest` — Claude digest for an accessible page (all comments)
-- `GET /api/admin/audit` — admin only
-- `POST /api/workspace/reset` — admin only
-
-Page **status is never set by the client**; `recomputePageStatus()` owns it.
+Claude output varies; occasional misses on conflict/duplicate grouping are expected.
 
 ---
 
 ## Permissions
 
-Pagewell sharing is **workspace / space / page** level — not per comment:
+Sharing is **workspace / space / page** level (not per-comment):
 
-| Level | Meaning in this prototype |
+| Level | Can do |
 | --- | --- |
-| **View** | Open the page, read all comments, generate digest |
-| **Comment** | View + (reserved for future comment writes) |
-| **Edit** | Edit page content, request review |
-| **Full access** | Edit + admin-style control on that page |
+| **View** | Open page, read all comments, generate digest |
+| **Comment** | View + reserved for future comment writes |
+| **Edit** | Edit content, request review |
+| **Full** | Edit + admin-style control on that page |
 
-Anyone who can open a page sees **every** comment on it. Digests never filter comments by role once access is granted; if the user cannot open the page, list/detail/digest return **403** and Claude is not called.
-
-Seed highlights:
-
-- **Company Policies** space — Casey has **View** on those pages.
-- **Security** space — Incident Response Playbook; only Security (Sam), IT admin (Alex), and the page author (Sam) can open it. Casey cannot.
-
-View-only users can read + digest accessible pages, but cannot approve, request changes, or request review.
+Backend checks access **before** any Claude call. No access → **403**, no Claude call. Seed: Casey has View on Company Policies pages; Incident Response Playbook (Security space) is hidden from her.
 
 ---
 
-## How the AI digest is evaluated
+## Cost and safety controls
 
-Labeled cases live in `evals/digest-cases.json` (duplicates, conflicts, permission visibility).
+- Digest endpoint: **~30 requests / hour / IP** (429 with retry guidance).
+- `ANTHROPIC_API_KEY` stays **server-side only** (never shipped to the browser).
+- No customer database — demo data lives in process memory / seed reset.
+- Prototype does **not** fine-tune or train models on workspace content; digests are one-off Messages API calls.
 
-```bash
-npm run evals:digest
+---
+
+## Out of scope for V1 (planned for V2)
+
+- External / client sign-off  
+- E-signature  
+- Notification digests  
+- Multi-stage workflows  
+- AI version comparison  
+
+---
+
+## Architecture & local run
+
+```
+Browser (Vite UI on Vercel)
+  └─ Bearer session (persona switcher)
+       └─ Express API (Railway)
+            ├─ in-memory store ← seed.json
+            ├─ permissions.resolvePageAccess()
+            └─ Claude (digest only; skipped on 403)
 ```
 
-The scorer calls the live digest endpoint and checks whether returned items cite the expected comment IDs (and whether view-only hiding works). It prints a **pass rate**.
+```bash
+npm install
+cp backend/.env.example backend/.env   # set ANTHROPIC_API_KEY
+npm run dev                            # API :4000 + UI :5173
+curl http://localhost:4000/health
+```
 
-Claude output is non-deterministic — expect occasional misses; the cases document the intended signal.
-
----
-
-## Known limitations
-
-- No real auth, Slack, email, or database.
-- In-memory state resets when the Railway process sleeps/restarts (use **Reset workspace** / seed reload).
-- Digest quality depends on the model; JSON parsing is best-effort.
-- Approving “pins” the version under review; multi-round review UX is intentionally thin for V1.
-- PDF extract / generic `/api/ask` utilities remain from the starter but are not the Pagewell product surface.
+Optional: `VITE_API_BASE_URL` overrides the API host. Production builds use the Railway URL in `frontend/src/api.ts`.
 
 ---
 
-## Deploy notes
+## Known limitations & deploy notes
 
-### Frontend — Vercel
+**Limitations**
 
-1. Push `main` to GitHub (`shannentuples/prototype`).
-2. [vercel.com/new](https://vercel.com/new) → Import that repo.
-3. Leave **Root Directory** empty (repo root). The root `vercel.json` builds the Vite app from the workspace.
-4. Deploy. Copy the production URL (e.g. `https://something.vercel.app`).
-5. Optional: set a custom domain in Vercel → Project → Settings → Domains.
+- No real SSO, Slack, email, or durable DB — Railway restarts wipe in-memory state (use **Reset workspace**).
+- Digest quality depends on the model; JSON parse is best-effort.
+- Multi-round review UX is intentionally thin.
 
-Production builds already call Railway via `frontend/src/api.ts` (no Vercel env vars required).
+**Deploy**
 
-### Backend — Railway
-
-1. Service Root Directory: `backend`
-2. Redeploy latest `main` so `/health` reports `pagewell-backend` / `pagewell-v1.3` (CORS allows `*.vercel.app`).
-3. Keep `ANTHROPIC_API_KEY` set.
-4. Optional: set `CLIENT_ORIGIN` to your exact Vercel URL; not required for `*.vercel.app` hosts after v1.3.
+- **Frontend:** Vercel (repo root `vercel.json` builds the Vite workspace). Live: https://prototype-pagewell.vercel.app  
+- **Backend:** Railway, service root `backend`. Keep `ANTHROPIC_API_KEY` set. CORS allows local Vite origins and `https://*.vercel.app`.
