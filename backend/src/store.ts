@@ -372,6 +372,178 @@ export function addDigestFeedback(input: {
   return row;
 }
 
+export function addComment(input: {
+  pageId: string;
+  authorId: string;
+  body: string;
+  topic?: string;
+}): Comment {
+  const page = findPage(input.pageId);
+  if (!page) {
+    throw Object.assign(new Error("Page not found"), { status: 404 });
+  }
+  const body = input.body.trim();
+  if (!body) {
+    throw Object.assign(new Error("Comment body is required."), { status: 400 });
+  }
+  const comment: Comment = {
+    id: `c_${page.id}_${Date.now()}`,
+    pageId: page.id,
+    versionId: page.currentVersionId,
+    authorId: input.authorId,
+    body,
+    createdAt: new Date().toISOString(),
+    resolved: false,
+    topic: input.topic,
+  };
+  state.comments.push(comment);
+  addAudit({
+    actorId: input.authorId,
+    pageId: page.id,
+    type: "comment_added",
+    detail: `Added a comment on the current version.`,
+    meta: { commentId: comment.id },
+  });
+  return comment;
+}
+
+export function nudgeReviewers(input: {
+  pageId: string;
+  actorId: string;
+  reviewerId?: string;
+}): ReturnType<typeof mockSlackReminders> {
+  const page = findPage(input.pageId);
+  const review = activeReviewForPage(input.pageId);
+  if (!page || !review) {
+    throw Object.assign(new Error("No active review on this page"), {
+      status: 400,
+    });
+  }
+  const messages = mockSlackReminders(input.pageId).filter((msg) =>
+    input.reviewerId ? msg.toUserId === input.reviewerId : true,
+  );
+  if (input.reviewerId && messages.length === 0) {
+    throw Object.assign(
+      new Error("That reviewer is not pending or overdue on this review."),
+      { status: 400 },
+    );
+  }
+  addAudit({
+    actorId: input.actorId,
+    pageId: page.id,
+    type: "slack_nudge",
+    detail: input.reviewerId
+      ? `Nudged ${findUser(input.reviewerId)?.name ?? input.reviewerId} via mocked Slack.`
+      : `Nudged ${messages.length} pending/overdue reviewer(s) via mocked Slack.`,
+    meta: { reviewId: review.id, count: messages.length },
+  });
+  return messages;
+}
+
+export function reassignReviewer(input: {
+  pageId: string;
+  actorId: string;
+  fromUserId: string;
+  toUserId: string;
+}): ReviewRequest {
+  const page = findPage(input.pageId);
+  const review = activeReviewForPage(input.pageId);
+  if (!page || !review) {
+    throw Object.assign(new Error("No active review on this page"), {
+      status: 400,
+    });
+  }
+  if (!review.reviewerIds.includes(input.fromUserId)) {
+    throw Object.assign(new Error("fromUserId is not on this review"), {
+      status: 400,
+    });
+  }
+  if (review.reviewerIds.includes(input.toUserId)) {
+    throw Object.assign(new Error("toUserId is already on this review"), {
+      status: 400,
+    });
+  }
+  const replacement = requireUser(input.toUserId);
+  if (replacement.role !== "reviewer" && replacement.role !== "admin") {
+    throw Object.assign(
+      new Error("Replacement must be a reviewer or admin."),
+      { status: 400 },
+    );
+  }
+
+  review.reviewerIds = review.reviewerIds.map((id) =>
+    id === input.fromUserId ? input.toUserId : id,
+  );
+  const prior = review.reviewers[input.fromUserId] ?? { status: "pending" };
+  delete review.reviewers[input.fromUserId];
+  review.reviewers[input.toUserId] = {
+    status:
+      prior.status === "approved" || prior.status === "changes_requested"
+        ? "pending"
+        : prior.status,
+  };
+
+  addAudit({
+    actorId: input.actorId,
+    pageId: page.id,
+    type: "reviewer_reassigned",
+    detail: `Reassigned review from ${findUser(input.fromUserId)?.name ?? input.fromUserId} to ${replacement.name}.`,
+    meta: {
+      reviewId: review.id,
+      fromUserId: input.fromUserId,
+      toUserId: input.toUserId,
+    },
+  });
+
+  recomputePageStatus(page);
+  return review;
+}
+
+export type MyReviewItem = {
+  reviewId: string;
+  pageId: string;
+  pageTitle: string;
+  pageStatus: Page["status"];
+  myStatus: string;
+  dueDate: string;
+  requestedById: string;
+  requestedByName: string;
+  versionNumber: number;
+  changedSinceLastReview: boolean;
+};
+
+export function listMyReviews(userId: string): MyReviewItem[] {
+  refreshOverdue();
+  const items: MyReviewItem[] = [];
+  for (const review of state.reviews) {
+    if (!review.active || !review.reviewerIds.includes(userId)) continue;
+    const page = findPage(review.pageId);
+    if (!page) continue;
+    const myStatus = review.reviewers[userId]?.status ?? "pending";
+    if (myStatus !== "pending" && myStatus !== "overdue") continue;
+    const version = state.versions.find((v) => v.id === review.versionId);
+    const current = state.versions.find((v) => v.id === page.currentVersionId);
+    const lastTouch = review.reviewers[userId]?.updatedAt;
+    const changedSinceLastReview = lastTouch
+      ? Boolean(current && current.createdAt > lastTouch)
+      : page.currentVersionId !== review.versionId || page.changedSinceApproval;
+    items.push({
+      reviewId: review.id,
+      pageId: page.id,
+      pageTitle: page.title,
+      pageStatus: page.status,
+      myStatus,
+      dueDate: review.dueDate,
+      requestedById: review.requestedBy,
+      requestedByName: findUser(review.requestedBy)?.name ?? review.requestedBy,
+      versionNumber: version?.versionNumber ?? 0,
+      changedSinceLastReview,
+    });
+  }
+  items.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  return items;
+}
+
 /** Build mock Slack reminder lines for pending/overdue reviewers. */
 export function mockSlackReminders(pageId: string): Array<{
   channel: string;

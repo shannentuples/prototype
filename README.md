@@ -3,6 +3,12 @@
 **Live app:** https://prototype-pagewell.vercel.app  
 **GitHub:** https://github.com/shannentuples/prototype
 
+### What's new (since `v1-submitted`)
+
+1. **Next step banner** at the top of each page — role-aware (author progress + Nudge/Reassign, reviewer Approve/Request changes, or a one-line status for everyone else).
+2. **My reviews** — header link for reviewers listing every review waiting on them, sorted by due date (Jordan has 5+ pending in seed).
+3. **Live feedback loop** — Add comment (Comment+ access), digest “out of date” refresh when new comments land, and tracker/Slack reminders update immediately after reassign.
+
 ---
 
 ## The problem
@@ -17,10 +23,11 @@ Policy reviews stall when feedback is scattered, conflicting, or hard to prove l
 
 Matches the in-app **Demo guide**:
 
-1. As **Maya**, open *Information Security Policy* and **Generate digest**.
-2. Switch to **Casey**: the restricted Security page (*Incident Response Playbook*) is hidden; digest only works on pages she can open.
-3. Switch to **Sam** and **Approve this version**.
-4. Switch back to **Maya**, **Edit page**, save — approval clears and the review restarts for the new version.
+1. As **Maya**, read the **Next step** banner — **Nudge** an overdue reviewer or **Reassign** one.
+2. As Maya, **Generate** the digest, **Add comment**, then **Refresh** the out-of-date digest.
+3. Switch to **Jordan** → **My reviews** (5+ waiting items) → open one.
+4. Switch to **Casey**: the restricted Security page is hidden.
+5. As **Sam**, approve from the Next step banner; as Maya, edit and watch approvals reset.
 
 Persona switcher is in the header. **Reset workspace** (admin) reloads the seed if the shared demo state drifts.
 
@@ -91,7 +98,7 @@ Backend checks access **before** any Claude call. No access → **403**, no Clau
 
 ## Cost and safety controls
 
-- Digest endpoint: **~30 requests / hour / IP** (429 with retry guidance).
+- Digest endpoint: **~60 requests / hour / IP** (429 with retry guidance).
 - `ANTHROPIC_API_KEY` stays **server-side only** (never shipped to the browser).
 - No customer database — demo data lives in process memory / seed reset.
 - Prototype does **not** fine-tune or train models on workspace content; digests are one-off Messages API calls.

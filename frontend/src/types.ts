@@ -113,6 +113,7 @@ export type PageDetail = {
     canEdit: boolean;
     canRequestReview: boolean;
     canReview: boolean;
+    canComment?: boolean;
     canGenerateDigest?: boolean;
     canViewAdminAudit: boolean;
   };
@@ -122,6 +123,31 @@ export type PageDetail = {
     severity: "pending" | "overdue";
     text: string;
   }>;
+  nextStep?: {
+    kind: "author_progress" | "reviewer_pending" | "status";
+    message: string;
+    dueDate?: string;
+    canDecide?: boolean;
+    approved?: number;
+    needed?: number;
+    overdueReviewerIds?: string[];
+    pendingReviewerIds?: string[];
+    canNudge?: boolean;
+    canReassign?: boolean;
+  };
+};
+
+export type MyReviewItem = {
+  reviewId: string;
+  pageId: string;
+  pageTitle: string;
+  pageStatus: PageStatus;
+  myStatus: string;
+  dueDate: string;
+  requestedById: string;
+  requestedByName: string;
+  versionNumber: number;
+  changedSinceLastReview: boolean;
 };
 
 export type DigestResponse = {

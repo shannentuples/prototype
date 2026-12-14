@@ -664,6 +664,94 @@ button:disabled {
   border-top: 1px solid var(--line);
 }
 
+.next-step-banner {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 var(--space-3);
+  padding: 14px 16px;
+  border: 1px solid #d7ebe6;
+  border-radius: 10px;
+  background: var(--brand-soft);
+}
+
+.next-step-label {
+  margin: 0 0 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.next-step-copy p {
+  margin: 0;
+}
+
+.author-next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+.reassign-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.add-comment {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.digest-stale {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 13px;
+}
+
+.my-reviews-view {
+  padding: var(--space-4) var(--space-3);
+  max-width: 52rem;
+}
+
+.my-reviews-list {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+button.my-review-link {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+button.my-review-link:hover {
+  border-color: var(--brand);
+}
+
+button.active-nav {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
 .digest-card {
   background: var(--surface);
   border: 1px solid var(--line);

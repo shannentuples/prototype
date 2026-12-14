@@ -12,6 +12,7 @@ import {
 } from "../middleware/access.js";
 import { attachSessionUser, mintSessionToken } from "../middleware/session.js";
 import {
+  canComment,
   canEditPage,
   canGenerateDigest,
   canRequestReview,
@@ -28,20 +29,25 @@ import {
 import { buildFeedbackDigest } from "../services/digest.js";
 import {
   activeReviewForPage,
+  addComment,
   addDigestFeedback,
   commentsForPage,
   createReview,
   editPageContent,
   findPage,
+  findUser,
   getState,
+  listMyReviews,
   mockSlackReminders,
+  nudgeReviewers,
+  reassignReviewer,
   recordDecision,
   refreshOverdue,
   requireUser,
   resetStore,
   versionsForPage,
 } from "../store.js";
-import type { ApprovalRule, Page, User } from "../types.js";
+import type { ApprovalRule, Page, ReviewRequest, User } from "../types.js";
 
 export const pagewellRouter = Router();
 
@@ -188,15 +194,143 @@ pagewellRouter.get("/pages/:pageId", (req, res) => {
         canReview:
           canReview(viewer, page) &&
           Boolean(review?.reviewerIds.includes(viewer.id)),
+        canComment: canComment(viewer, page),
         canGenerateDigest: canGenerateDigest(viewer, page),
         canViewAdminAudit: canViewAdminAudit(viewer),
       },
       slackReminders: mockSlackReminders(page.id),
+      nextStep: buildNextStep(viewer, page, review, current),
     });
   } catch (error) {
     sendError(res, error);
   }
 });
+
+pagewellRouter.get("/me/reviews", (req, res) => {
+  refreshOverdue();
+  try {
+    const viewer = requireUser(req.userId!);
+    res.json({ viewer, items: listMyReviews(viewer.id) });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
+pagewellRouter.post(
+  "/pages/:pageId/comments",
+  pagewellWriteRateLimit,
+  (req, res) => {
+    try {
+      const viewer = requireUser(req.userId!);
+      const page = findPage(req.params.pageId);
+      if (!page) {
+        res.status(404).json({ error: "Page not found" });
+        return;
+      }
+      requirePageAccess(viewer, page);
+      if (!canComment(viewer, page)) {
+        res.status(403).json({
+          error: "You do not have permission to comment on this page.",
+        });
+        return;
+      }
+      const body = typeof req.body?.body === "string" ? req.body.body : "";
+      const topic =
+        typeof req.body?.topic === "string" ? req.body.topic : undefined;
+      const comment = addComment({
+        pageId: page.id,
+        authorId: viewer.id,
+        body,
+        topic,
+      });
+      res.json({ comment, comments: commentsForPage(page.id) });
+    } catch (error) {
+      sendError(res, error);
+    }
+  },
+);
+
+pagewellRouter.post(
+  "/pages/:pageId/nudge",
+  pagewellWriteRateLimit,
+  (req, res) => {
+    try {
+      const viewer = requireUser(req.userId!);
+      const page = findPage(req.params.pageId);
+      if (!page) {
+        res.status(404).json({ error: "Page not found" });
+        return;
+      }
+      requirePageAccess(viewer, page);
+      if (!canRequestReview(viewer, page)) {
+        res.status(403).json({
+          error: "Only authors and admins can nudge reviewers.",
+        });
+        return;
+      }
+      const reviewerId =
+        typeof req.body?.reviewerId === "string"
+          ? req.body.reviewerId
+          : undefined;
+      const sent = nudgeReviewers({
+        pageId: page.id,
+        actorId: viewer.id,
+        reviewerId,
+      });
+      res.json({
+        sent,
+        slackReminders: mockSlackReminders(page.id),
+      });
+    } catch (error) {
+      sendError(res, error);
+    }
+  },
+);
+
+pagewellRouter.post(
+  "/pages/:pageId/reassign-reviewer",
+  pagewellWriteRateLimit,
+  (req, res) => {
+    try {
+      const viewer = requireUser(req.userId!);
+      const page = findPage(req.params.pageId);
+      if (!page) {
+        res.status(404).json({ error: "Page not found" });
+        return;
+      }
+      requirePageAccess(viewer, page);
+      if (!canRequestReview(viewer, page)) {
+        res.status(403).json({
+          error: "Only authors and admins can reassign reviewers.",
+        });
+        return;
+      }
+      const fromUserId =
+        typeof req.body?.fromUserId === "string" ? req.body.fromUserId : "";
+      const toUserId =
+        typeof req.body?.toUserId === "string" ? req.body.toUserId : "";
+      if (!fromUserId || !toUserId) {
+        res.status(400).json({
+          error: "fromUserId and toUserId are required.",
+        });
+        return;
+      }
+      const review = reassignReviewer({
+        pageId: page.id,
+        actorId: viewer.id,
+        fromUserId,
+        toUserId,
+      });
+      res.json({
+        review,
+        page: summarizePage(page, viewer),
+        slackReminders: mockSlackReminders(page.id),
+      });
+    } catch (error) {
+      sendError(res, error);
+    }
+  },
+);
 
 pagewellRouter.post(
   "/pages/:pageId/request-review",
@@ -353,8 +487,7 @@ pagewellRouter.get("/admin/audit", (req, res) => {
 
 pagewellRouter.post(
   "/pages/:pageId/digest",
-  digestRateLimit,
-  async (req, res) => {
+  (req, res, next) => {
     try {
       const viewer = requireUser(req.userId!);
       const page = findPage(req.params.pageId);
@@ -362,8 +495,7 @@ pagewellRouter.post(
         res.status(404).json({ error: "Page not found" });
         return;
       }
-
-      // Page access first — never call Claude without it.
+      // Access before rate limit — denied users must not burn the budget.
       requirePageAccess(viewer, page);
       if (!canGenerateDigest(viewer, page)) {
         res.status(403).json({
@@ -371,7 +503,16 @@ pagewellRouter.post(
         });
         return;
       }
-
+      next();
+    } catch (error) {
+      sendError(res, error);
+    }
+  },
+  digestRateLimit,
+  async (req, res) => {
+    try {
+      const viewer = requireUser(req.userId!);
+      const page = findPage(req.params.pageId)!;
       const comments = commentsForPage(page.id);
       const usersById = Object.fromEntries(
         getState().users.map((u) => [u.id, u]),
@@ -465,6 +606,116 @@ function summarizePage(page: Page, viewer?: User) {
           ).length,
         }
       : null,
+  };
+}
+
+function buildNextStep(
+  viewer: User,
+  page: Page,
+  review: ReviewRequest | null,
+  currentVersion: { versionNumber: number } | null,
+) {
+  const versionLabel = currentVersion
+    ? `v${currentVersion.versionNumber}`
+    : "this version";
+
+  if (
+    review &&
+    canReview(viewer, page) &&
+    review.reviewerIds.includes(viewer.id)
+  ) {
+    const mine = review.reviewers[viewer.id]?.status ?? "pending";
+    if (mine === "pending" || mine === "overdue") {
+      const requester = findUser(review.requestedBy);
+      const due = review.dueDate.slice(0, 10);
+      return {
+        kind: "reviewer_pending" as const,
+        message: `${requester?.name ?? "The author"} asked you to approve ${versionLabel} by ${due}.`,
+        dueDate: review.dueDate,
+        canDecide: true,
+      };
+    }
+  }
+
+  if (canRequestReview(viewer, page) && review) {
+    const statuses = review.reviewerIds.map(
+      (id) => review.reviewers[id]?.status ?? "pending",
+    );
+    const approved = statuses.filter((s) => s === "approved").length;
+    const needed =
+      review.rule.type === "all" ? review.reviewerIds.length : review.rule.n;
+    const overdueIds = review.reviewerIds.filter(
+      (id) => (review.reviewers[id]?.status ?? "pending") === "overdue",
+    );
+    const pendingIds = review.reviewerIds.filter((id) => {
+      const status = review.reviewers[id]?.status ?? "pending";
+      return status === "pending" || status === "overdue";
+    });
+    const overdueNames = overdueIds
+      .map((id) => findUser(id)?.name?.split(" ")[0] ?? id)
+      .join(", ");
+    const message =
+      overdueIds.length > 0
+        ? `${approved} of ${needed} approved. ${overdueNames} ${overdueIds.length === 1 ? "is" : "are"} overdue.`
+        : `${approved} of ${needed} approved${pendingIds.length ? `. ${pendingIds.length} still pending.` : "."}`;
+    return {
+      kind: "author_progress" as const,
+      message,
+      approved,
+      needed,
+      overdueReviewerIds: overdueIds,
+      pendingReviewerIds: pendingIds,
+      canNudge: pendingIds.length > 0,
+      canReassign: pendingIds.length > 0,
+    };
+  }
+
+  if (page.approvedVersionId && page.approvedAt) {
+    const approvedVersion = versionsForPage(page.id).find(
+      (v) => v.id === page.approvedVersionId,
+    );
+    const when = page.approvedAt.slice(0, 10);
+    const groups = new Set<string>();
+    for (const event of getState().audit) {
+      if (
+        event.pageId === page.id &&
+        (event.type === "reviewer_approved" ||
+          event.type === "version_approved")
+      ) {
+        const actor = findUser(event.actorId);
+        if (actor?.group) groups.add(actor.group);
+      }
+    }
+    const by =
+      groups.size > 0
+        ? ` by ${[...groups].join(" and ")}`
+        : "";
+    return {
+      kind: "status" as const,
+      message: `Approved at v${approvedVersion?.versionNumber ?? "?"} ${by} on ${when}.`.replace(
+        /\s+/g,
+        " ",
+      ),
+    };
+  }
+
+  if (page.status === "changes_requested") {
+    return {
+      kind: "status" as const,
+      message: "Changes requested — awaiting an updated draft.",
+    };
+  }
+
+  if (page.status === "in_review" && review) {
+    return {
+      kind: "status" as const,
+      message: `In review — due ${review.dueDate.slice(0, 10)}.`,
+    };
+  }
+
+  return {
+    kind: "status" as const,
+    message: page.status === "draft" ? "Draft — not in review yet." : `Status: ${page.status.replace("_", " ")}.`,
   };
 }
 

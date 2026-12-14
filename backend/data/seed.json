@@ -110,6 +110,54 @@
       "activeReviewId": null,
       "spaceId": "space_security",
       "authorId": "u_maya"
+    },
+    {
+      "id": "page_aup",
+      "title": "Acceptable Use Policy",
+      "status": "in_review",
+      "currentVersionId": "ver_aup_1",
+      "approvedVersionId": null,
+      "approvedAt": null,
+      "changedSinceApproval": false,
+      "activeReviewId": "rev_aup_1",
+      "spaceId": "space_policies",
+      "authorId": "u_maya"
+    },
+    {
+      "id": "page_bcp",
+      "title": "Business Continuity Policy",
+      "status": "in_review",
+      "currentVersionId": "ver_bcp_1",
+      "approvedVersionId": null,
+      "approvedAt": null,
+      "changedSinceApproval": false,
+      "activeReviewId": "rev_bcp_1",
+      "spaceId": "space_policies",
+      "authorId": "u_maya"
+    },
+    {
+      "id": "page_dcp",
+      "title": "Data Classification Policy",
+      "status": "in_review",
+      "currentVersionId": "ver_dcp_1",
+      "approvedVersionId": null,
+      "approvedAt": null,
+      "changedSinceApproval": false,
+      "activeReviewId": "rev_dcp_1",
+      "spaceId": "space_policies",
+      "authorId": "u_maya"
+    },
+    {
+      "id": "page_pwd",
+      "title": "Password Standards Policy",
+      "status": "in_review",
+      "currentVersionId": "ver_pwd_1",
+      "approvedVersionId": null,
+      "approvedAt": null,
+      "changedSinceApproval": false,
+      "activeReviewId": "rev_pwd_1",
+      "spaceId": "space_policies",
+      "authorId": "u_maya"
     }
   ],
   "versions": [
@@ -130,7 +178,7 @@
       "content": "# Information Security Policy\n\n## 1. Purpose\nProtect Brightline customer and employee data across systems and vendors.\n\n## 2. Scope\nApplies to all employees, contractors, and systems processing Brightline data.\n\n## 3. Data retention\nRetain production logs for 18 months. Security may extend retention for open investigations.\n\n## 4. Access control\nAccess is provisioned via SSO with least privilege and quarterly access reviews.",
       "createdAt": "2026-11-01T15:30:00.000Z",
       "createdBy": "u_maya",
-      "pinnedLabel": "Approved v2 — Nov 2, 2026"
+      "pinnedLabel": "Approved v2 \u2014 Nov 2, 2026"
     },
     {
       "id": "ver_isp_3",
@@ -185,6 +233,42 @@
       "content": "# Incident Response Playbook\n\n## Draft outline\n1. Detect & triage\n2. Contain\n3. Eradicate\n4. Recover\n5. Post-incident review\n\n(Content still being drafted by Security.)",
       "createdAt": "2026-12-08T16:40:00.000Z",
       "createdBy": "u_maya"
+    },
+    {
+      "id": "ver_aup_1",
+      "pageId": "page_aup",
+      "versionNumber": 1,
+      "title": "Acceptable Use Policy",
+      "content": "# Acceptable Use Policy\n\nDraft policy text for Brightline Insurance. Legal review requested.",
+      "createdAt": "2026-12-09T15:00:00.000Z",
+      "createdBy": "u_maya"
+    },
+    {
+      "id": "ver_bcp_1",
+      "pageId": "page_bcp",
+      "versionNumber": 1,
+      "title": "Business Continuity Policy",
+      "content": "# Business Continuity Policy\n\nDraft policy text for Brightline Insurance. Legal review requested.",
+      "createdAt": "2026-12-09T15:00:00.000Z",
+      "createdBy": "u_maya"
+    },
+    {
+      "id": "ver_dcp_1",
+      "pageId": "page_dcp",
+      "versionNumber": 1,
+      "title": "Data Classification Policy",
+      "content": "# Data Classification Policy\n\nDraft policy text for Brightline Insurance. Legal review requested.",
+      "createdAt": "2026-12-09T15:00:00.000Z",
+      "createdBy": "u_maya"
+    },
+    {
+      "id": "ver_pwd_1",
+      "pageId": "page_pwd",
+      "versionNumber": 1,
+      "title": "Password Standards Policy",
+      "content": "# Password Standards Policy\n\nDraft policy text for Brightline Insurance. Legal review requested.",
+      "createdAt": "2026-12-09T15:00:00.000Z",
+      "createdBy": "u_maya"
     }
   ],
   "comments": [
@@ -193,7 +277,7 @@
       "pageId": "page_isp",
       "versionId": "ver_isp_3",
       "authorId": "u_jordan",
-      "body": "Legal: §3 must require a minimum 24-month retention for production logs containing customer identifiers. Anything shorter creates discovery risk.",
+      "body": "Legal: \u00a73 must require a minimum 24-month retention for production logs containing customer identifiers. Anything shorter creates discovery risk.",
       "createdAt": "2026-12-02T14:10:00.000Z",
       "resolved": false,
       "topic": "retention_strict"
@@ -243,7 +327,7 @@
       "pageId": "page_isp",
       "versionId": "ver_isp_3",
       "authorId": "u_sam",
-      "body": "§6 incident reporting: '1 business hour' is unclear for weekends. Please define follow-the-sun on-call expectations.",
+      "body": "\u00a76 incident reporting: '1 business hour' is unclear for weekends. Please define follow-the-sun on-call expectations.",
       "createdAt": "2026-12-02T16:55:00.000Z",
       "resolved": false,
       "topic": "incident_sla"
@@ -303,7 +387,7 @@
       "pageId": "page_isp",
       "versionId": "ver_isp_3",
       "authorId": "u_sam",
-      "body": "Duplicate: weekend incident SLA still undefined — same as my earlier comment on §6.",
+      "body": "Duplicate: weekend incident SLA still undefined \u2014 same as my earlier comment on \u00a76.",
       "createdAt": "2026-12-05T08:45:00.000Z",
       "resolved": false,
       "topic": "incident_sla"
@@ -323,7 +407,7 @@
       "pageId": "page_vrp",
       "versionId": "ver_vrp_2",
       "authorId": "u_jordan",
-      "body": "Please require DPA execution prior to any production data share — same point as my previous comment.",
+      "body": "Please require DPA execution prior to any production data share \u2014 same point as my previous comment.",
       "createdAt": "2026-12-04T11:08:00.000Z",
       "resolved": false,
       "topic": "dpa_timing"
@@ -363,7 +447,7 @@
       "pageId": "page_vrp",
       "versionId": "ver_vrp_2",
       "authorId": "u_sam",
-      "body": "Conflict with Legal?: continuous monitoring vs mandatory annual on-site — we need one primary control, not both as hard requirements.",
+      "body": "Conflict with Legal?: continuous monitoring vs mandatory annual on-site \u2014 we need one primary control, not both as hard requirements.",
       "createdAt": "2026-12-05T10:05:00.000Z",
       "resolved": false,
       "topic": "onsite_vs_monitor"
@@ -373,7 +457,7 @@
       "pageId": "page_vrp",
       "versionId": "ver_vrp_2",
       "authorId": "u_jordan",
-      "body": "Legal still requires physical or independent audit evidence yearly for Critical. Monitoring alone is insufficient — genuine conflict with Security's proposal.",
+      "body": "Legal still requires physical or independent audit evidence yearly for Critical. Monitoring alone is insufficient \u2014 genuine conflict with Security's proposal.",
       "createdAt": "2026-12-05T11:30:00.000Z",
       "resolved": false,
       "topic": "onsite_vs_monitor"
@@ -393,7 +477,7 @@
       "pageId": "page_vrp",
       "versionId": "ver_vrp_2",
       "authorId": "u_alex",
-      "body": "IT can automate questionnaire intake in Q1 — noted for roadmap.",
+      "body": "IT can automate questionnaire intake in Q1 \u2014 noted for roadmap.",
       "createdAt": "2026-12-05T13:15:00.000Z",
       "resolved": true,
       "topic": "tooling"
@@ -403,7 +487,7 @@
       "pageId": "page_vrp",
       "versionId": "ver_vrp_2",
       "authorId": "u_priya",
-      "body": "Again on offboarding: 30 days will slip for enterprise vendors — please revisit SLA.",
+      "body": "Again on offboarding: 30 days will slip for enterprise vendors \u2014 please revisit SLA.",
       "createdAt": "2026-12-06T09:00:00.000Z",
       "resolved": false,
       "topic": "offboarding_sla"
@@ -433,7 +517,7 @@
       "pageId": "page_rwp",
       "versionId": "ver_rwp_2",
       "authorId": "u_priya",
-      "body": "Ops wants managers to approve within their budget — don't route every remote day through HR.",
+      "body": "Ops wants managers to approve within their budget \u2014 don't route every remote day through HR.",
       "createdAt": "2026-12-06T13:40:00.000Z",
       "resolved": false,
       "topic": "manager_autonomy"
@@ -483,7 +567,7 @@
       "pageId": "page_rwp",
       "versionId": "ver_rwp_2",
       "authorId": "u_maya",
-      "body": "Author private: will propose hybrid — manager for domestic, HR+Legal for international.",
+      "body": "Author private: will propose hybrid \u2014 manager for domestic, HR+Legal for international.",
       "createdAt": "2026-12-07T10:00:00.000Z",
       "resolved": false,
       "topic": "author_plan"
@@ -503,7 +587,7 @@
       "pageId": "page_rwp",
       "versionId": "ver_rwp_2",
       "authorId": "u_priya",
-      "body": "Ops still pushes for fewer central approvals on routine WFH days — unresolved vs Legal/HR.",
+      "body": "Ops still pushes for fewer central approvals on routine WFH days \u2014 unresolved vs Legal/HR.",
       "createdAt": "2026-12-07T12:45:00.000Z",
       "resolved": false,
       "topic": "manager_autonomy"
@@ -513,7 +597,7 @@
       "pageId": "page_irp",
       "versionId": "ver_irp_1",
       "authorId": "u_sam",
-      "body": "Draft only — please don't start formal review until Severity definitions are filled in.",
+      "body": "Draft only \u2014 please don't start formal review until Severity definitions are filled in.",
       "createdAt": "2026-12-08T17:00:00.000Z",
       "resolved": false,
       "topic": "draft"
@@ -527,6 +611,46 @@
       "createdAt": "2026-12-08T17:30:00.000Z",
       "resolved": false,
       "topic": "draft"
+    },
+    {
+      "id": "c_page_aup_01",
+      "pageId": "page_aup",
+      "versionId": "ver_aup_1",
+      "authorId": "u_maya",
+      "body": "Author: please prioritize Legal review on this draft.",
+      "createdAt": "2026-12-09T16:05:00.000Z",
+      "resolved": false,
+      "topic": "author_plan"
+    },
+    {
+      "id": "c_page_bcp_01",
+      "pageId": "page_bcp",
+      "versionId": "ver_bcp_1",
+      "authorId": "u_maya",
+      "body": "Author: please prioritize Legal review on this draft.",
+      "createdAt": "2026-12-09T16:05:00.000Z",
+      "resolved": false,
+      "topic": "author_plan"
+    },
+    {
+      "id": "c_page_dcp_01",
+      "pageId": "page_dcp",
+      "versionId": "ver_dcp_1",
+      "authorId": "u_maya",
+      "body": "Author: please prioritize Legal review on this draft.",
+      "createdAt": "2026-12-09T16:05:00.000Z",
+      "resolved": false,
+      "topic": "author_plan"
+    },
+    {
+      "id": "c_page_pwd_01",
+      "pageId": "page_pwd",
+      "versionId": "ver_pwd_1",
+      "authorId": "u_maya",
+      "body": "Author: please prioritize Legal review on this draft.",
+      "createdAt": "2026-12-09T16:05:00.000Z",
+      "resolved": false,
+      "topic": "author_plan"
     }
   ],
   "reviews": [
@@ -549,12 +673,10 @@
       "active": true,
       "reviewers": {
         "u_jordan": {
-          "status": "changes_requested",
-          "updatedAt": "2026-12-04T10:35:00.000Z",
-          "note": "Retention language still conflicts with Ops."
+          "status": "pending"
         },
         "u_sam": {
-          "status": "pending"
+          "status": "overdue"
         },
         "u_priya": {
           "status": "pending"
@@ -619,12 +741,107 @@
           "note": "Need tax checklist + keep HR on international."
         },
         "u_jordan": {
-          "status": "changes_requested",
-          "updatedAt": "2026-12-07T09:35:00.000Z"
+          "status": "pending"
         },
         "u_priya": {
           "status": "approved",
           "updatedAt": "2026-12-06T13:50:00.000Z"
+        },
+        "u_sam": {
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "id": "rev_aup_1",
+      "pageId": "page_aup",
+      "versionId": "ver_aup_1",
+      "requestedBy": "u_maya",
+      "reviewerIds": [
+        "u_jordan",
+        "u_sam"
+      ],
+      "dueDate": "2026-12-15T23:59:00.000Z",
+      "rule": {
+        "type": "all"
+      },
+      "createdAt": "2026-12-09T16:00:00.000Z",
+      "active": true,
+      "reviewers": {
+        "u_jordan": {
+          "status": "pending"
+        },
+        "u_sam": {
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "id": "rev_bcp_1",
+      "pageId": "page_bcp",
+      "versionId": "ver_bcp_1",
+      "requestedBy": "u_maya",
+      "reviewerIds": [
+        "u_jordan",
+        "u_sam"
+      ],
+      "dueDate": "2026-12-16T23:59:00.000Z",
+      "rule": {
+        "type": "all"
+      },
+      "createdAt": "2026-12-09T16:00:00.000Z",
+      "active": true,
+      "reviewers": {
+        "u_jordan": {
+          "status": "pending"
+        },
+        "u_sam": {
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "id": "rev_dcp_1",
+      "pageId": "page_dcp",
+      "versionId": "ver_dcp_1",
+      "requestedBy": "u_maya",
+      "reviewerIds": [
+        "u_jordan",
+        "u_sam"
+      ],
+      "dueDate": "2026-12-17T23:59:00.000Z",
+      "rule": {
+        "type": "all"
+      },
+      "createdAt": "2026-12-09T16:00:00.000Z",
+      "active": true,
+      "reviewers": {
+        "u_jordan": {
+          "status": "pending"
+        },
+        "u_sam": {
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "id": "rev_pwd_1",
+      "pageId": "page_pwd",
+      "versionId": "ver_pwd_1",
+      "requestedBy": "u_maya",
+      "reviewerIds": [
+        "u_jordan",
+        "u_sam"
+      ],
+      "dueDate": "2026-12-19T23:59:00.000Z",
+      "rule": {
+        "type": "all"
+      },
+      "createdAt": "2026-12-09T16:00:00.000Z",
+      "active": true,
+      "reviewers": {
+        "u_jordan": {
+          "status": "pending"
         },
         "u_sam": {
           "status": "pending"
@@ -663,7 +880,7 @@
       "actorId": "u_maya",
       "pageId": "page_isp",
       "type": "page_edited",
-      "detail": "Maya Chen published version 3 — review restarted (changed since approval).",
+      "detail": "Maya Chen published version 3 \u2014 review restarted (changed since approval).",
       "meta": {
         "versionId": "ver_isp_3",
         "versionNumber": 3

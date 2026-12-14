@@ -15,17 +15,17 @@ function formatRetryWhen(resetTime: Date | undefined): string {
   return hours === 1 ? "in about 1 hour" : `in about ${hours} hours`;
 }
 
-/** Claude digests — ~30/hour per IP for a shared demo. */
+/** Claude digests — room for a full eval suite + shared demo use. */
 export const digestRateLimit = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 30,
+  max: 60,
   standardHeaders: true,
   legacyHeaders: false,
   handler(req, res, _next, options) {
     const resetTime = (req as AugmentedRequest).rateLimit?.resetTime;
     const when = formatRetryWhen(resetTime);
     res.status(options.statusCode).json({
-      error: `Digest limit reached for this network (30 per hour). This keeps Claude API cost under control for the shared workspace. You can try again ${when}.`,
+      error: `Digest limit reached for this network (60 per hour). This keeps Claude API cost under control for the shared workspace. You can try again ${when}.`,
     });
   },
 });

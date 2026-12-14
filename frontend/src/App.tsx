@@ -6,17 +6,21 @@ import { useEffect, useMemo, useState } from "react";
 import Markdown from "react-markdown";
 
 import {
+  addComment,
   clearSession,
   createSession,
   decideReview,
   editPage,
   fetchAdminAudit,
+  fetchMyReviews,
   fetchPageAudit,
   fetchPageDetail,
   fetchWorkspace,
   generateDigest,
   getSessionToken,
+  nudgeReviewers,
   rateDigest,
+  reassignReviewer,
   requestReview,
   resetWorkspace,
   switchSession,
@@ -24,6 +28,7 @@ import {
 import type {
   AuditEvent,
   DigestResponse,
+  MyReviewItem,
   PageDetail,
   PageSummary,
   User,
@@ -35,6 +40,7 @@ const USER_KEY = "pagewell_user_id";
 const GUIDE_KEY = "pagewell_demo_guide_dismissed";
 
 type DocTab = "comments" | "history" | "versions" | "slack";
+type AppView = "page" | "my-reviews";
 
 function formatDate(iso: string): string {
   const date = new Date(iso);
@@ -64,12 +70,21 @@ function App() {
   const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [adminAudit, setAdminAudit] = useState<AuditEvent[] | null>(null);
   const [digest, setDigest] = useState<DigestResponse | null>(null);
+  const [digestCommentCount, setDigestCommentCount] = useState<number | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [editDraft, setEditDraft] = useState("");
   const [editing, setEditing] = useState(false);
   const [docTab, setDocTab] = useState<DocTab>("comments");
+  const [appView, setAppView] = useState<AppView>("page");
+  const [myReviews, setMyReviews] = useState<MyReviewItem[]>([]);
+  const [commentDraft, setCommentDraft] = useState("");
+  const [reassignFrom, setReassignFrom] = useState("");
+  const [reassignTo, setReassignTo] = useState("");
+  const [nudgeNote, setNudgeNote] = useState<string | null>(null);
   const [guideVisible, setGuideVisible] = useState(
     () => sessionStorage.getItem(GUIDE_KEY) !== "1",
   );
@@ -98,6 +113,11 @@ function App() {
     return { approved, needed, pct };
   }, [detail?.review]);
 
+  const newCommentCount =
+    digest && digestCommentCount != null && detail
+      ? Math.max(0, detail.comments.length - digestCommentCount)
+      : 0;
+
   async function loadWorkspace() {
     const data = await fetchWorkspace();
     setWorkspace(data.workspace);
@@ -120,13 +140,20 @@ function App() {
     setError(err instanceof Error ? err.message : fallback);
   }
 
-  async function loadDetail(nextPageId = pageId) {
+  async function loadDetail(
+    nextPageId = pageId,
+    options?: { keepDigest?: boolean },
+  ) {
     if (!nextPageId) return;
     const data = await fetchPageDetail(nextPageId);
     setDetail(data);
     setUserId(data.viewer.id);
     setEditDraft(data.currentVersion?.content ?? "");
-    setDigest(null);
+    if (!options?.keepDigest) {
+      setDigest(null);
+      setDigestCommentCount(null);
+    }
+    setNudgeNote(null);
     const pageAudit = await fetchPageAudit(nextPageId);
     setAudit(pageAudit.events);
     if (data.permissions.canViewAdminAudit) {
@@ -135,6 +162,11 @@ function App() {
     } else {
       setAdminAudit(null);
     }
+  }
+
+  async function loadMyReviews() {
+    const data = await fetchMyReviews();
+    setMyReviews(data.items);
   }
 
   useEffect(() => {
@@ -181,8 +213,12 @@ function App() {
       const result = await switchSession(nextId);
       setUserId(result.user.id);
       sessionStorage.setItem(USER_KEY, result.user.id);
+      setAppView("page");
       await loadWorkspace();
       await loadDetail();
+      if (result.user.role === "reviewer" || result.user.role === "admin") {
+        await loadMyReviews().catch(() => undefined);
+      }
     } catch (err) {
       handleApiFailure(err, "Could not switch user");
     } finally {
@@ -252,11 +288,82 @@ function App() {
     try {
       const result = await generateDigest(pageId);
       setDigest(result);
+      setDigestCommentCount(result.digest.commentCountSent);
+      await loadDetail(pageId, { keepDigest: true });
     } catch (err) {
       handleApiFailure(err, "Digest failed");
     } finally {
       setBusy(null);
     }
+  }
+
+  async function onAddComment(event: React.FormEvent) {
+    event.preventDefault();
+    if (!pageId || !commentDraft.trim()) return;
+    setBusy("comment");
+    setError(null);
+    try {
+      await addComment(pageId, commentDraft.trim());
+      setCommentDraft("");
+      await loadDetail(pageId, { keepDigest: true });
+    } catch (err) {
+      handleApiFailure(err, "Could not add comment");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onNudge(reviewerId?: string) {
+    if (!pageId) return;
+    setBusy("nudge");
+    setError(null);
+    try {
+      const result = await nudgeReviewers(pageId, reviewerId);
+      setNudgeNote(
+        `Sent ${result.sent.length} mocked Slack reminder${result.sent.length === 1 ? "" : "s"}.`,
+      );
+      await loadDetail(pageId, { keepDigest: true });
+    } catch (err) {
+      handleApiFailure(err, "Nudge failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onReassign(event: React.FormEvent) {
+    event.preventDefault();
+    if (!pageId || !reassignFrom || !reassignTo) return;
+    setBusy("reassign");
+    setError(null);
+    try {
+      await reassignReviewer(pageId, reassignFrom, reassignTo);
+      setReassignFrom("");
+      setReassignTo("");
+      await loadWorkspace();
+      await loadDetail(pageId, { keepDigest: true });
+    } catch (err) {
+      handleApiFailure(err, "Reassign failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function openMyReviews() {
+    setBusy("my-reviews");
+    setError(null);
+    try {
+      await loadMyReviews();
+      setAppView("my-reviews");
+    } catch (err) {
+      handleApiFailure(err, "Could not load My reviews");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function openPageFromReviews(nextId: string) {
+    setAppView("page");
+    setPageId(nextId);
   }
 
   async function onReset() {
@@ -266,6 +373,7 @@ function App() {
       await loadWorkspace();
       await loadDetail();
       setDigest(null);
+      setDigestCommentCount(null);
     } catch (err) {
       handleApiFailure(err, "Reset failed");
     } finally {
@@ -326,13 +434,18 @@ function App() {
               {guideExpanded ? (
                 <div className="guide-popover" role="note">
                   <ol>
-                    <li>As Maya, generate the digest.</li>
                     <li>
-                      Switch to Casey: the restricted Security page is hidden,
-                      and the digest only works on pages she can open.
+                      As Maya, read the Next step banner — nudge an overdue
+                      reviewer or reassign one.
                     </li>
-                    <li>As Sam, approve this version.</li>
-                    <li>As Maya, edit the page and watch the approval reset.</li>
+                    <li>As Maya, generate the digest, then add a comment and refresh.</li>
+                    <li>
+                      Switch to Jordan and open My reviews (5+ waiting items).
+                    </li>
+                    <li>
+                      Switch to Casey: the restricted Security page is hidden.
+                    </li>
+                    <li>As Sam, approve from the Next step banner; as Maya, edit and watch approvals reset.</li>
                   </ol>
                   <button
                     type="button"
@@ -346,6 +459,26 @@ function App() {
             </div>
           ) : null}
 
+          {viewer?.role === "reviewer" || viewer?.role === "admin" ? (
+            <button
+              type="button"
+              className={
+                appView === "my-reviews" ? "secondary active-nav" : "secondary"
+              }
+              onClick={() => void openMyReviews()}
+            >
+              My reviews
+            </button>
+          ) : null}
+          {appView === "my-reviews" ? (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setAppView("page")}
+            >
+              Back to pages
+            </button>
+          ) : null}
           <label className="user-switcher">
             <span>Signed in as</span>
             <select
@@ -365,6 +498,41 @@ function App() {
         </div>
       </header>
 
+      {appView === "my-reviews" ? (
+        <main className="main my-reviews-view">
+          <h1>My reviews</h1>
+          <p className="meta">
+            Reviews waiting on you, sorted by due date.
+          </p>
+          {myReviews.length === 0 ? (
+            <p className="meta">Nothing waiting on you right now.</p>
+          ) : (
+            <ul className="my-reviews-list">
+              {myReviews.map((item) => (
+                <li key={item.reviewId}>
+                  <button
+                    type="button"
+                    className="my-review-link"
+                    onClick={() => openPageFromReviews(item.pageId)}
+                  >
+                    <strong>{item.pageTitle}</strong>
+                    <span className="meta">
+                      v{item.versionNumber} · due {formatDate(item.dueDate)} ·{" "}
+                      {item.myStatus.replace("_", " ")}
+                      {item.changedSinceLastReview
+                        ? " · page changed since you last reviewed"
+                        : ""}
+                    </span>
+                    <span className="meta">
+                      Requested by {item.requestedByName}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </main>
+      ) : (
       <div className="layout">
         <aside className="sidebar pages-sidebar">
           <div className="sidebar-head">
@@ -439,6 +607,103 @@ function App() {
                 ) : null}
               </section>
 
+              {detail.nextStep ? (
+                <section className="next-step-banner" role="status">
+                  <div className="next-step-copy">
+                    <p className="next-step-label">Next step</p>
+                    <p>{detail.nextStep.message}</p>
+                    {nudgeNote ? <p className="meta">{nudgeNote}</p> : null}
+                  </div>
+                  {detail.nextStep.kind === "reviewer_pending" &&
+                  detail.nextStep.canDecide ? (
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        onClick={() => void onDecide("approved")}
+                        disabled={busy !== null}
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => void onDecide("changes_requested")}
+                        disabled={busy !== null}
+                      >
+                        Request changes
+                      </button>
+                    </div>
+                  ) : null}
+                  {detail.nextStep.kind === "author_progress" ? (
+                    <div className="author-next-actions">
+                      {detail.nextStep.canNudge ? (
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => void onNudge()}
+                          disabled={busy !== null}
+                        >
+                          Nudge
+                        </button>
+                      ) : null}
+                      {detail.nextStep.canReassign ? (
+                        <form className="reassign-form" onSubmit={onReassign}>
+                          <label className="field">
+                            Reassign
+                            <select
+                              value={reassignFrom}
+                              onChange={(event) =>
+                                setReassignFrom(event.target.value)
+                              }
+                              required
+                            >
+                              <option value="">From…</option>
+                              {(detail.nextStep.pendingReviewerIds ?? []).map(
+                                (id) => {
+                                  const user = users.find((u) => u.id === id);
+                                  return (
+                                    <option key={id} value={id}>
+                                      {user?.name ?? id}
+                                    </option>
+                                  );
+                                },
+                              )}
+                            </select>
+                          </label>
+                          <label className="field">
+                            To
+                            <select
+                              value={reassignTo}
+                              onChange={(event) =>
+                                setReassignTo(event.target.value)
+                              }
+                              required
+                            >
+                              <option value="">Reviewer…</option>
+                              {reviewers
+                                .filter(
+                                  (user) =>
+                                    !detail.review?.reviewerIds.includes(
+                                      user.id,
+                                    ),
+                                )
+                                .map((user) => (
+                                  <option key={user.id} value={user.id}>
+                                    {user.name}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                          <button type="submit" disabled={busy !== null}>
+                            Reassign
+                          </button>
+                        </form>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
+
               {editing ? (
                 <form className="panel edit-panel" onSubmit={onSaveEdit}>
                   <h2>Edit (creates a new version)</h2>
@@ -506,6 +771,32 @@ function App() {
                           );
                         })}
                       </ul>
+                      {detail.permissions.canComment ? (
+                        <form className="add-comment" onSubmit={onAddComment}>
+                          <label className="field">
+                            Add comment
+                            <textarea
+                              value={commentDraft}
+                              onChange={(event) =>
+                                setCommentDraft(event.target.value)
+                              }
+                              rows={3}
+                              placeholder="Write a comment…"
+                              required
+                            />
+                          </label>
+                          <button
+                            type="submit"
+                            disabled={busy !== null || !commentDraft.trim()}
+                          >
+                            Post comment
+                          </button>
+                        </form>
+                      ) : (
+                        <p className="meta">
+                          Comment access is required to add comments.
+                        </p>
+                      )}
                     </>
                   ) : null}
 
@@ -631,6 +922,20 @@ function App() {
                 </p>
                 {digest ? (
                   <>
+                    {newCommentCount > 0 ? (
+                      <p className="digest-stale" role="status">
+                        Digest out of date: {newCommentCount} new comment
+                        {newCommentCount === 1 ? "" : "s"}.{" "}
+                        <button
+                          type="button"
+                          className="linkish"
+                          onClick={() => void onDigest()}
+                          disabled={busy !== null}
+                        >
+                          Refresh
+                        </button>
+                      </p>
+                    ) : null}
                     <p className="meta">
                       Read {digest.digest.commentCountSent} comments ·{" "}
                       {digest.digest.model}
@@ -845,6 +1150,7 @@ function App() {
           )}
         </aside>
       </div>
+      )}
     </div>
   );
 }

@@ -185,6 +185,58 @@ export async function decideReview(
   return readJson(response);
 }
 
+export async function fetchMyReviews(): Promise<{
+  items: import("./types").MyReviewItem[];
+}> {
+  const response = await fetch(apiUrl("/api/me/reviews"), {
+    headers: headers(),
+  });
+  return readJson(response);
+}
+
+export async function addComment(
+  pageId: string,
+  body: string,
+): Promise<unknown> {
+  const response = await fetch(apiUrl(`/api/pages/${pageId}/comments`), {
+    method: "POST",
+    headers: headers(true),
+    body: JSON.stringify({ body }),
+  });
+  return readJson(response);
+}
+
+export async function nudgeReviewers(
+  pageId: string,
+  reviewerId?: string,
+): Promise<{ sent: unknown[]; slackReminders: PageDetail["slackReminders"] }> {
+  const response = await fetch(apiUrl(`/api/pages/${pageId}/nudge`), {
+    method: "POST",
+    headers: headers(true),
+    body: JSON.stringify(reviewerId ? { reviewerId } : {}),
+  });
+  return readJson(response);
+}
+
+export async function reassignReviewer(
+  pageId: string,
+  fromUserId: string,
+  toUserId: string,
+): Promise<{
+  review: unknown;
+  slackReminders: PageDetail["slackReminders"];
+}> {
+  const response = await fetch(
+    apiUrl(`/api/pages/${pageId}/reassign-reviewer`),
+    {
+      method: "POST",
+      headers: headers(true),
+      body: JSON.stringify({ fromUserId, toUserId }),
+    },
+  );
+  return readJson(response);
+}
+
 export async function editPage(
   pageId: string,
   content: string,

@@ -89,6 +89,12 @@ export function canViewContent(
   return atLeast(resolvePageAccess(user, page), "view");
 }
 
+/** Comment access or higher can add comments (view_only never writes). */
+export function canComment(user: User, page: Page): boolean {
+  if (user.role === "view_only") return false;
+  return atLeast(resolvePageAccess(user, page), "comment");
+}
+
 export function canRequestReview(user: User, page: Page): boolean {
   if (user.role === "view_only") return false;
   const level = resolvePageAccess(user, page);
