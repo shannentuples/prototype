@@ -228,7 +228,9 @@ export async function reassignReviewer(
   toUserId: string,
 ): Promise<{
   review: unknown;
+  confirmation: string;
   slackReminders: PageDetail["slackReminders"];
+  reassignCandidates?: PageDetail["reassignCandidates"];
 }> {
   const response = await fetch(
     apiUrl(`/api/pages/${pageId}/reassign-reviewer`),

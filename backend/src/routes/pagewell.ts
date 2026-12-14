@@ -18,6 +18,7 @@ import {
   canRequestReview,
   canReview,
   canViewAdminAudit,
+  listReassignCandidates,
   pagesVisibleToUser,
   requirePageAccess,
   resolvePageAccess,
@@ -199,6 +200,12 @@ pagewellRouter.get("/pages/:pageId", (req, res) => {
         canViewAdminAudit: canViewAdminAudit(viewer),
       },
       slackReminders: mockSlackReminders(page.id),
+      reassignCandidates: listReassignCandidates(page).map((user) => ({
+        id: user.id,
+        name: user.name,
+        group: user.group ?? null,
+        role: user.role,
+      })),
       nextStep: buildNextStep(viewer, page, review, current),
     });
   } catch (error) {
@@ -316,16 +323,30 @@ pagewellRouter.post(
         });
         return;
       }
-      const review = reassignReviewer({
+      const replacement = findUser(toUserId);
+      if (!replacement || !canComment(replacement, page)) {
+        res.status(400).json({
+          error: "Replacement must have Comment access on this page.",
+        });
+        return;
+      }
+      const result = reassignReviewer({
         pageId: page.id,
         actorId: viewer.id,
         fromUserId,
         toUserId,
       });
       res.json({
-        review,
+        review: result.review,
+        confirmation: result.confirmation,
         page: summarizePage(page, viewer),
         slackReminders: mockSlackReminders(page.id),
+        reassignCandidates: listReassignCandidates(page).map((user) => ({
+          id: user.id,
+          name: user.name,
+          group: user.group ?? null,
+          role: user.role,
+        })),
       });
     } catch (error) {
       sendError(res, error);

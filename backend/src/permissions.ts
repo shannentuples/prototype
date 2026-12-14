@@ -132,6 +132,22 @@ export function pagesVisibleToUser(user: User, pages: Page[]): Page[] {
   return pages.filter((page) => canAccessPage(user, page));
 }
 
+/**
+ * People who can be reassigned onto a review: Comment+ access, not already
+ * on the review, and able to act as a reviewer (reviewer or admin role).
+ */
+export function listReassignCandidates(page: Page): User[] {
+  const { users, reviews } = getState();
+  const review = reviews.find((row) => row.pageId === page.id && row.active);
+  const onReview = new Set(review?.reviewerIds ?? []);
+  return users.filter(
+    (user) =>
+      !onReview.has(user.id) &&
+      canComment(user, page) &&
+      (user.role === "reviewer" || user.role === "admin"),
+  );
+}
+
 export function accessLabel(level: PageAccessLevel | "none"): string {
   if (level === "none") return "No access";
   if (level === "view") return "View";

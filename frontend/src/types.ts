@@ -126,6 +126,12 @@ export type PageDetail = {
     label?: string;
     at?: string;
   }>;
+  reassignCandidates?: Array<{
+    id: string;
+    name: string;
+    group: string | null;
+    role: UserRole;
+  }>;
   nextStep?: {
     kind: "author_progress" | "reviewer_pending" | "status";
     message: string;

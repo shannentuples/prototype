@@ -351,11 +351,13 @@ function App() {
     setBusy("reassign");
     setError(null);
     try {
-      await reassignReviewer(pageId, reassignFrom, reassignTo);
+      const result = await reassignReviewer(pageId, reassignFrom, reassignTo);
       setReassignFrom("");
       setReassignTo("");
       await loadWorkspace();
       await loadDetail(pageId, { keepDigest: true });
+      setNudgeNote(result.confirmation);
+      setDocTab("slack");
     } catch (err) {
       handleApiFailure(err, "Reassign failed");
     } finally {
@@ -700,21 +702,22 @@ function App() {
                               required
                             >
                               <option value="">Reviewer…</option>
-                              {reviewers
-                                .filter(
-                                  (user) =>
-                                    !detail.review?.reviewerIds.includes(
-                                      user.id,
-                                    ),
-                                )
-                                .map((user) => (
+                              {(detail.reassignCandidates ?? []).map(
+                                (user) => (
                                   <option key={user.id} value={user.id}>
                                     {user.name}
+                                    {user.group ? ` · ${user.group}` : ""}
                                   </option>
-                                ))}
+                                ),
+                              )}
                             </select>
                           </label>
-                          <button type="submit" disabled={busy !== null}>
+                          <button
+                            type="submit"
+                            disabled={
+                              busy !== null || !reassignFrom || !reassignTo
+                            }
+                          >
                             Reassign
                           </button>
                         </form>

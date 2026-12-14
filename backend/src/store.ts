@@ -524,7 +524,12 @@ export function reassignReviewer(input: {
   actorId: string;
   fromUserId: string;
   toUserId: string;
-}): ReviewRequest {
+}): {
+  review: ReviewRequest;
+  confirmation: string;
+  slackMessage: SlackReminderMessage;
+} {
+  refreshOverdue();
   const page = findPage(input.pageId);
   const review = activeReviewForPage(input.pageId);
   if (!page || !review) {
@@ -542,6 +547,7 @@ export function reassignReviewer(input: {
       status: 400,
     });
   }
+  const fromUser = requireUser(input.fromUserId);
   const replacement = requireUser(input.toUserId);
   if (replacement.role !== "reviewer" && replacement.role !== "admin") {
     throw Object.assign(
@@ -555,18 +561,23 @@ export function reassignReviewer(input: {
   );
   const prior = review.reviewers[input.fromUserId] ?? { status: "pending" };
   delete review.reviewers[input.fromUserId];
+  const nextStatus =
+    prior.status === "approved" || prior.status === "changes_requested"
+      ? "pending"
+      : prior.status;
   review.reviewers[input.toUserId] = {
-    status:
-      prior.status === "approved" || prior.status === "changes_requested"
-        ? "pending"
-        : prior.status,
+    status: nextStatus,
   };
+
+  const fromFirst = fromUser.name.split(" ")[0] ?? fromUser.name;
+  const toFirst = replacement.name.split(" ")[0] ?? replacement.name;
+  const confirmation = `Reassigned ${fromFirst} → ${toFirst}`;
 
   addAudit({
     actorId: input.actorId,
     pageId: page.id,
     type: "reviewer_reassigned",
-    detail: `Reassigned review from ${findUser(input.fromUserId)?.name ?? input.fromUserId} to ${replacement.name}.`,
+    detail: confirmation,
     meta: {
       reviewId: review.id,
       fromUserId: input.fromUserId,
@@ -574,8 +585,26 @@ export function reassignReviewer(input: {
     },
   });
 
+  const dueLabel = formatShortDate(review.dueDate);
+  const dueBit =
+    nextStatus === "overdue"
+      ? `due ${dueLabel}, overdue`
+      : `due ${dueLabel}`;
+  const actor = requireUser(input.actorId);
+  const slackMessage: SlackReminderMessage = {
+    id: `slack_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    pageId: page.id,
+    channel: "#pagewell-reviews",
+    toUserId: input.toUserId,
+    severity: "nudge",
+    label: `Reassigned by ${actor.name} · just now`,
+    text: `:wave: Hi ${replacement.name}, you've been assigned to review *${page.title}* (${dueBit}).`,
+    at: new Date().toISOString(),
+  };
+  slackNudgeLog = [slackMessage, ...slackNudgeLog];
+
   recomputePageStatus(page);
-  return review;
+  return { review, confirmation, slackMessage };
 }
 
 export type MyReviewItem = {

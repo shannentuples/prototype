@@ -60,6 +60,22 @@
       "title": "Junior Analyst",
       "role": "view_only",
       "group": "Compliance"
+    },
+    {
+      "id": "u_dana",
+      "name": "Dana Kim",
+      "email": "dana.kim@brightline.example",
+      "title": "Associate Counsel",
+      "role": "reviewer",
+      "group": "Legal"
+    },
+    {
+      "id": "u_marcus",
+      "name": "Marcus Lee",
+      "email": "marcus.lee@brightline.example",
+      "title": "Security Analyst",
+      "role": "reviewer",
+      "group": "Security"
     }
   ],
   "pages": [
@@ -1057,6 +1073,30 @@
       "subject": {
         "type": "user",
         "userId": "u_maya"
+      }
+    },
+    {
+      "id": "acl_policies_dana",
+      "level": "comment",
+      "scope": {
+        "type": "space",
+        "spaceId": "space_policies"
+      },
+      "subject": {
+        "type": "user",
+        "userId": "u_dana"
+      }
+    },
+    {
+      "id": "acl_policies_marcus",
+      "level": "comment",
+      "scope": {
+        "type": "space",
+        "spaceId": "space_policies"
+      },
+      "subject": {
+        "type": "user",
+        "userId": "u_marcus"
       }
     }
   ]
