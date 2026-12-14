@@ -609,6 +609,43 @@ function summarizePage(page: Page, viewer?: User) {
   };
 }
 
+/** Banner / inbox dates: "Dec 8", optionally with "(overdue)" when past. */
+function formatShortDate(
+  iso: string,
+  options?: { markOverdue?: boolean },
+): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const label = date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  if (options?.markOverdue && date.getTime() < Date.now()) {
+    return `${label} (overdue)`;
+  }
+  return label;
+}
+
+/** Approval stamp dates: "Nov 2, 2026". */
+function formatApprovalDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function joinGroups(groups: string[]): string {
+  if (groups.length === 0) return "";
+  if (groups.length === 1) return groups[0]!;
+  if (groups.length === 2) return `${groups[0]} and ${groups[1]}`;
+  return `${groups.slice(0, -1).join(", ")}, and ${groups[groups.length - 1]}`;
+}
+
 function buildNextStep(
   viewer: User,
   page: Page,
@@ -627,7 +664,7 @@ function buildNextStep(
     const mine = review.reviewers[viewer.id]?.status ?? "pending";
     if (mine === "pending" || mine === "overdue") {
       const requester = findUser(review.requestedBy);
-      const due = review.dueDate.slice(0, 10);
+      const due = formatShortDate(review.dueDate, { markOverdue: true });
       return {
         kind: "reviewer_pending" as const,
         message: `${requester?.name ?? "The author"} asked you to approve ${versionLabel} by ${due}.`,
@@ -654,10 +691,11 @@ function buildNextStep(
     const overdueNames = overdueIds
       .map((id) => findUser(id)?.name?.split(" ")[0] ?? id)
       .join(", ");
+    const dueLabel = formatShortDate(review.dueDate, { markOverdue: true });
     const message =
       overdueIds.length > 0
         ? `${approved} of ${needed} approved. ${overdueNames} ${overdueIds.length === 1 ? "is" : "are"} overdue.`
-        : `${approved} of ${needed} approved${pendingIds.length ? `. ${pendingIds.length} still pending.` : "."}`;
+        : `${approved} of ${needed} approved${pendingIds.length ? `. ${pendingIds.length} still pending (due ${dueLabel}).` : "."}`;
     return {
       kind: "author_progress" as const,
       message,
@@ -674,28 +712,32 @@ function buildNextStep(
     const approvedVersion = versionsForPage(page.id).find(
       (v) => v.id === page.approvedVersionId,
     );
-    const when = page.approvedAt.slice(0, 10);
-    const groups = new Set<string>();
+    const when = formatApprovalDate(page.approvedAt);
+    // Only groups that approved *this* pinned version (not later rounds).
+    const groups: string[] = [];
+    const seen = new Set<string>();
     for (const event of getState().audit) {
+      if (event.pageId !== page.id) continue;
       if (
-        event.pageId === page.id &&
-        (event.type === "reviewer_approved" ||
-          event.type === "version_approved")
+        event.type !== "reviewer_approved" &&
+        event.type !== "version_approved"
       ) {
-        const actor = findUser(event.actorId);
-        if (actor?.group) groups.add(actor.group);
+        continue;
+      }
+      if (event.meta?.versionId !== page.approvedVersionId) continue;
+      const actor = findUser(event.actorId);
+      const group = actor?.group;
+      if (group && !seen.has(group)) {
+        seen.add(group);
+        groups.push(group);
       }
     }
-    const by =
-      groups.size > 0
-        ? ` by ${[...groups].join(" and ")}`
-        : "";
+    const by = groups.length > 0 ? ` by ${joinGroups(groups)}` : "";
     return {
       kind: "status" as const,
-      message: `Approved at v${approvedVersion?.versionNumber ?? "?"} ${by} on ${when}.`.replace(
-        /\s+/g,
-        " ",
-      ),
+      message: `Approved at v${approvedVersion?.versionNumber ?? "?"} ${by} on ${when}.`
+        .replace(/\s+/g, " ")
+        .trim(),
     };
   }
 
@@ -709,7 +751,7 @@ function buildNextStep(
   if (page.status === "in_review" && review) {
     return {
       kind: "status" as const,
-      message: `In review — due ${review.dueDate.slice(0, 10)}.`,
+      message: `In review — due ${formatShortDate(review.dueDate, { markOverdue: true })}.`,
     };
   }
 

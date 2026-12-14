@@ -52,6 +52,21 @@ function formatDate(iso: string): string {
   });
 }
 
+/** Banner / My reviews: "Dec 8", plus "(overdue)" when past. */
+function formatShortDate(iso: string, options?: { markOverdue?: boolean }): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const label = date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  if (options?.markOverdue && date.getTime() < Date.now()) {
+    return `${label} (overdue)`;
+  }
+  return label;
+}
+
 /** Drop a leading ATX H1 so the page title isn’t duplicated in the body. */
 function bodyMarkdown(content: string): string {
   return content.replace(/^#\s[^\n]*\n+/, "").trim() || "_No content yet._";
@@ -517,7 +532,8 @@ function App() {
                   >
                     <strong>{item.pageTitle}</strong>
                     <span className="meta">
-                      v{item.versionNumber} · due {formatDate(item.dueDate)} ·{" "}
+                      v{item.versionNumber} · due{" "}
+                      {formatShortDate(item.dueDate, { markOverdue: true })} ·{" "}
                       {item.myStatus.replace("_", " ")}
                       {item.changedSinceLastReview
                         ? " · page changed since you last reviewed"
@@ -1003,7 +1019,10 @@ function App() {
                         ? "All must approve"
                         : `${detail.review.rule.n} of ${detail.review.reviewerIds.length}`}
                       {" · "}
-                      Due {formatDate(detail.review.dueDate)}
+                      Due{" "}
+                      {formatShortDate(detail.review.dueDate, {
+                        markOverdue: true,
+                      })}
                     </p>
                     {reviewProgress ? (
                       <div className="progress-block">
