@@ -73,6 +73,8 @@ export type ReviewerState = {
   status: "pending" | "approved" | "changes_requested" | "overdue";
   updatedAt?: string;
   note?: string;
+  /** Optional personal due date (e.g. after reassignment). */
+  dueDate?: string;
 };
 
 export type ReviewRequest = {

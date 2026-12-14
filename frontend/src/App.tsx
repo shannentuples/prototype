@@ -1057,6 +1057,7 @@ function App() {
                       {detail.review.reviewerIds.map((id) => {
                         const user = users.find((u) => u.id === id);
                         const row = detail.review?.reviewers[id];
+                        const personalDue = row?.dueDate;
                         return (
                           <li key={id}>
                             <div>
@@ -1064,6 +1065,9 @@ function App() {
                               <span className="meta">
                                 {" "}
                                 {user?.group ? `· ${user.group}` : ""}
+                                {personalDue
+                                  ? ` · due ${formatShortDate(personalDue, { markOverdue: true })}`
+                                  : ""}
                               </span>
                             </div>
                             <span

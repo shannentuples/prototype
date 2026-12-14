@@ -87,6 +87,8 @@ export type ReviewerState = {
   status: ReviewerDecision;
   updatedAt?: string;
   note?: string;
+  /** Optional personal due date (e.g. after reassignment). */
+  dueDate?: string;
 };
 
 export type ReviewRequest = {

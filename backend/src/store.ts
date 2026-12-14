@@ -91,6 +91,28 @@ function formatShortDate(iso: string): string {
   });
 }
 
+/** End-of-day UTC after N weekdays (Mon–Fri), starting from the next calendar day. */
+function addBusinessDays(from: Date, days: number): Date {
+  const d = new Date(
+    Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()),
+  );
+  let added = 0;
+  while (added < days) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const weekday = d.getUTCDay();
+    if (weekday !== 0 && weekday !== 6) added += 1;
+  }
+  d.setUTCHours(23, 59, 0, 0);
+  return d;
+}
+
+function reviewerDueDate(
+  review: ReviewRequest,
+  reviewerId: string,
+): string {
+  return review.reviewers[reviewerId]?.dueDate ?? review.dueDate;
+}
+
 function joinFirstNames(fullNames: string[]): string {
   const names = fullNames.map((name) => name.split(" ")[0] ?? name);
   if (names.length === 0) return "";
@@ -157,15 +179,16 @@ export function addAudit(
   return event;
 }
 
-/** Mark overdue reviewers based on due date (demo helper). */
+/** Mark overdue reviewers based on their due date (personal or review-level). */
 export function refreshOverdue(now = new Date()): void {
+  const nowMs = now.getTime();
   for (const review of state.reviews) {
     if (!review.active) continue;
-    const due = new Date(review.dueDate).getTime();
-    if (Number.isNaN(due) || now.getTime() <= due) continue;
     for (const reviewerId of review.reviewerIds) {
       const row = review.reviewers[reviewerId];
-      if (row && row.status === "pending") {
+      if (!row || row.status !== "pending") continue;
+      const due = new Date(reviewerDueDate(review, reviewerId)).getTime();
+      if (!Number.isNaN(due) && nowMs > due) {
         row.status = "overdue";
       }
     }
@@ -559,14 +582,12 @@ export function reassignReviewer(input: {
   review.reviewerIds = review.reviewerIds.map((id) =>
     id === input.fromUserId ? input.toUserId : id,
   );
-  const prior = review.reviewers[input.fromUserId] ?? { status: "pending" };
   delete review.reviewers[input.fromUserId];
-  const nextStatus =
-    prior.status === "approved" || prior.status === "changes_requested"
-      ? "pending"
-      : prior.status;
+  const personalDue = addBusinessDays(new Date(), 3).toISOString();
   review.reviewers[input.toUserId] = {
-    status: nextStatus,
+    status: "pending",
+    dueDate: personalDue,
+    updatedAt: new Date().toISOString(),
   };
 
   const fromFirst = fromUser.name.split(" ")[0] ?? fromUser.name;
@@ -582,14 +603,11 @@ export function reassignReviewer(input: {
       reviewId: review.id,
       fromUserId: input.fromUserId,
       toUserId: input.toUserId,
+      dueDate: personalDue,
     },
   });
 
-  const dueLabel = formatShortDate(review.dueDate);
-  const dueBit =
-    nextStatus === "overdue"
-      ? `due ${dueLabel}, overdue`
-      : `due ${dueLabel}`;
+  const dueLabel = formatShortDate(personalDue);
   const actor = requireUser(input.actorId);
   const slackMessage: SlackReminderMessage = {
     id: `slack_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -598,11 +616,12 @@ export function reassignReviewer(input: {
     toUserId: input.toUserId,
     severity: "nudge",
     label: `Reassigned by ${actor.name} · just now`,
-    text: `:wave: Hi ${replacement.name}, you've been assigned to review *${page.title}* (${dueBit}).`,
+    text: `:wave: Hi ${replacement.name}, you've been assigned to review *${page.title}* (due ${dueLabel}).`,
     at: new Date().toISOString(),
   };
   slackNudgeLog = [slackMessage, ...slackNudgeLog];
 
+  refreshOverdue();
   recomputePageStatus(page);
   return { review, confirmation, slackMessage };
 }
@@ -641,7 +660,7 @@ export function listMyReviews(userId: string): MyReviewItem[] {
       pageTitle: page.title,
       pageStatus: page.status,
       myStatus,
-      dueDate: review.dueDate,
+      dueDate: reviewerDueDate(review, userId),
       requestedById: review.requestedBy,
       requestedByName: findUser(review.requestedBy)?.name ?? review.requestedBy,
       versionNumber: version?.versionNumber ?? 0,
@@ -660,12 +679,12 @@ export function mockSlackReminders(pageId: string): SlackReminderMessage[] {
   const nudged = slackNudgeLog.filter((msg) => msg.pageId === pageId);
   if (!page || !review) return nudged;
 
-  const dueLabel = formatShortDate(review.dueDate);
   const messages: SlackReminderMessage[] = [];
   for (const reviewerId of review.reviewerIds) {
     const status = review.reviewers[reviewerId]?.status ?? "pending";
     if (status !== "pending" && status !== "overdue") continue;
     const user = findUser(reviewerId);
+    const dueLabel = formatShortDate(reviewerDueDate(review, reviewerId));
     const severity: "pending" | "overdue" =
       status === "overdue" ? "overdue" : "pending";
     messages.push({
