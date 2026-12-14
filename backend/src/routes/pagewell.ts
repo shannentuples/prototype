@@ -272,13 +272,14 @@ pagewellRouter.post(
         typeof req.body?.reviewerId === "string"
           ? req.body.reviewerId
           : undefined;
-      const sent = nudgeReviewers({
+      const result = nudgeReviewers({
         pageId: page.id,
         actorId: viewer.id,
         reviewerId,
       });
       res.json({
-        sent,
+        sent: result.sent,
+        confirmation: result.confirmation,
         slackReminders: mockSlackReminders(page.id),
       });
     } catch (error) {

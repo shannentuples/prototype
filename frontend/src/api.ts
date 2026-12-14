@@ -209,7 +209,11 @@ export async function addComment(
 export async function nudgeReviewers(
   pageId: string,
   reviewerId?: string,
-): Promise<{ sent: unknown[]; slackReminders: PageDetail["slackReminders"] }> {
+): Promise<{
+  sent: PageDetail["slackReminders"];
+  confirmation: string;
+  slackReminders: PageDetail["slackReminders"];
+}> {
   const response = await fetch(apiUrl(`/api/pages/${pageId}/nudge`), {
     method: "POST",
     headers: headers(true),

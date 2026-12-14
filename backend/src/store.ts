@@ -67,12 +67,45 @@ function clone<T>(value: T): T {
 
 let state: AppState = clone(normalizeSeed(loadSeed()));
 
+/** Mock Slack nudges sent during this session (cleared on workspace reset). */
+export type SlackReminderMessage = {
+  id: string;
+  pageId: string;
+  channel: string;
+  toUserId: string;
+  severity: "pending" | "overdue" | "nudge";
+  text: string;
+  label?: string;
+  at?: string;
+};
+
+let slackNudgeLog: SlackReminderMessage[] = [];
+
+function formatShortDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function joinFirstNames(fullNames: string[]): string {
+  const names = fullNames.map((name) => name.split(" ")[0] ?? name);
+  if (names.length === 0) return "";
+  if (names.length === 1) return names[0]!;
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 export function getState(): AppState {
   return state;
 }
 
 export function resetStore(): AppState {
   state = clone(normalizeSeed(loadSeed()));
+  slackNudgeLog = [];
   return state;
 }
 
@@ -411,7 +444,8 @@ export function nudgeReviewers(input: {
   pageId: string;
   actorId: string;
   reviewerId?: string;
-}): ReturnType<typeof mockSlackReminders> {
+}): { sent: SlackReminderMessage[]; confirmation: string } {
+  refreshOverdue();
   const page = findPage(input.pageId);
   const review = activeReviewForPage(input.pageId);
   if (!page || !review) {
@@ -419,25 +453,70 @@ export function nudgeReviewers(input: {
       status: 400,
     });
   }
-  const messages = mockSlackReminders(input.pageId).filter((msg) =>
-    input.reviewerId ? msg.toUserId === input.reviewerId : true,
-  );
-  if (input.reviewerId && messages.length === 0) {
+  const actor = requireUser(input.actorId);
+  const dueLabel = formatShortDate(review.dueDate);
+
+  // Prefer overdue reviewers (demo Nudge); fall back to pending if none overdue.
+  let targetIds = review.reviewerIds.filter((id) => {
+    const status = review.reviewers[id]?.status ?? "pending";
+    return status === "overdue";
+  });
+  if (targetIds.length === 0) {
+    targetIds = review.reviewerIds.filter((id) => {
+      const status = review.reviewers[id]?.status ?? "pending";
+      return status === "pending";
+    });
+  }
+  if (input.reviewerId) {
+    targetIds = targetIds.filter((id) => id === input.reviewerId);
+  }
+  if (targetIds.length === 0) {
     throw Object.assign(
-      new Error("That reviewer is not pending or overdue on this review."),
+      new Error(
+        input.reviewerId
+          ? "That reviewer is not pending or overdue on this review."
+          : "No pending or overdue reviewers to nudge.",
+      ),
       { status: 400 },
     );
   }
+
+  const now = new Date().toISOString();
+  const sent: SlackReminderMessage[] = targetIds.map((reviewerId) => {
+    const reviewer = findUser(reviewerId);
+    const status = review.reviewers[reviewerId]?.status ?? "pending";
+    const dueBit =
+      status === "overdue"
+        ? `due ${dueLabel}, overdue`
+        : `due ${dueLabel}`;
+    return {
+      id: `slack_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      pageId: page.id,
+      channel: "#pagewell-reviews",
+      toUserId: reviewerId,
+      severity: "nudge",
+      label: `Nudge from ${actor.name} · just now`,
+      text: `:wave: Hi ${reviewer?.name ?? reviewerId}, ${actor.name} is waiting on your review of *${page.title}* (${dueBit}).`,
+      at: now,
+    };
+  });
+
+  slackNudgeLog = [...sent, ...slackNudgeLog];
+
+  const names = targetIds.map(
+    (id) => findUser(id)?.name ?? id,
+  );
+  const confirmation = `Nudge sent to ${joinFirstNames(names)} in Slack (mocked).`;
+
   addAudit({
     actorId: input.actorId,
     pageId: page.id,
-    type: "slack_nudge",
-    detail: input.reviewerId
-      ? `Nudged ${findUser(input.reviewerId)?.name ?? input.reviewerId} via mocked Slack.`
-      : `Nudged ${messages.length} pending/overdue reviewer(s) via mocked Slack.`,
-    meta: { reviewId: review.id, count: messages.length },
+    type: "nudge_sent",
+    detail: confirmation,
+    meta: { reviewId: review.id, count: sent.length },
   });
-  return messages;
+
+  return { sent, confirmation };
 }
 
 export function reassignReviewer(input: {
@@ -544,24 +623,16 @@ export function listMyReviews(userId: string): MyReviewItem[] {
   return items;
 }
 
-/** Build mock Slack reminder lines for pending/overdue reviewers. */
-export function mockSlackReminders(pageId: string): Array<{
-  channel: string;
-  toUserId: string;
-  severity: "pending" | "overdue";
-  text: string;
-}> {
+/** Build mock Slack reminder lines for pending/overdue reviewers (+ session nudges). */
+export function mockSlackReminders(pageId: string): SlackReminderMessage[] {
   refreshOverdue();
   const page = findPage(pageId);
   const review = activeReviewForPage(pageId);
-  if (!page || !review) return [];
+  const nudged = slackNudgeLog.filter((msg) => msg.pageId === pageId);
+  if (!page || !review) return nudged;
 
-  const messages: Array<{
-    channel: string;
-    toUserId: string;
-    severity: "pending" | "overdue";
-    text: string;
-  }> = [];
+  const dueLabel = formatShortDate(review.dueDate);
+  const messages: SlackReminderMessage[] = [];
   for (const reviewerId of review.reviewerIds) {
     const status = review.reviewers[reviewerId]?.status ?? "pending";
     if (status !== "pending" && status !== "overdue") continue;
@@ -569,14 +640,16 @@ export function mockSlackReminders(pageId: string): Array<{
     const severity: "pending" | "overdue" =
       status === "overdue" ? "overdue" : "pending";
     messages.push({
+      id: `reminder_${pageId}_${reviewerId}`,
+      pageId,
       channel: "#pagewell-reviews",
       toUserId: reviewerId,
       severity,
       text:
         severity === "overdue"
-          ? `:warning: Hi ${user?.name ?? reviewerId} — your review on *${page.title}* is overdue (due ${review.dueDate.slice(0, 10)}).`
-          : `:memo: Reminder: please review *${page.title}* in Pagewell (due ${review.dueDate.slice(0, 10)}).`,
+          ? `:warning: Hi ${user?.name ?? reviewerId} — your review on *${page.title}* is overdue (due ${dueLabel}).`
+          : `:memo: Reminder: please review *${page.title}* in Pagewell (due ${dueLabel}).`,
     });
   }
-  return messages;
+  return [...nudged, ...messages];
 }

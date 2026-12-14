@@ -118,10 +118,13 @@ export type PageDetail = {
     canViewAdminAudit: boolean;
   };
   slackReminders: Array<{
+    id?: string;
     channel: string;
     toUserId: string;
-    severity: "pending" | "overdue";
+    severity: "pending" | "overdue" | "nudge";
     text: string;
+    label?: string;
+    at?: string;
   }>;
   nextStep?: {
     kind: "author_progress" | "reviewer_pending" | "status";

@@ -334,10 +334,10 @@ function App() {
     setError(null);
     try {
       const result = await nudgeReviewers(pageId, reviewerId);
-      setNudgeNote(
-        `Sent ${result.sent.length} mocked Slack reminder${result.sent.length === 1 ? "" : "s"}.`,
-      );
       await loadDetail(pageId, { keepDigest: true });
+      // Set after loadDetail — it clears nudgeNote on refresh.
+      setNudgeNote(result.confirmation);
+      setDocTab("slack");
     } catch (err) {
       handleApiFailure(err, "Nudge failed");
     } finally {
@@ -872,16 +872,17 @@ function App() {
                     <>
                       <p className="meta">
                         Pending and overdue reviewers get a Slack nudge on the
-                        due date.
+                        due date. Author Nudge adds messages at the top.
                       </p>
                       {detail.slackReminders.length === 0 ? (
                         <p className="meta">No pending/overdue reviewers.</p>
                       ) : (
                         <ul className="slack">
                           {detail.slackReminders.map((msg, index) => (
-                            <li key={`${msg.toUserId}-${index}`}>
+                            <li key={msg.id ?? `${msg.toUserId}-${index}`}>
                               <p className="meta">
-                                {msg.channel} · {msg.severity}
+                                {msg.label ??
+                                  `${msg.channel} · ${msg.severity}`}
                               </p>
                               <p>{msg.text}</p>
                             </li>
