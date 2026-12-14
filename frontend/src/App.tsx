@@ -530,11 +530,15 @@ function App() {
                     className="my-review-link"
                     onClick={() => openPageFromReviews(item.pageId)}
                   >
-                    <strong>{item.pageTitle}</strong>
+                    <strong className="my-review-title">
+                      {item.pageTitle}
+                    </strong>
                     <span className="meta">
                       v{item.versionNumber} · due{" "}
-                      {formatShortDate(item.dueDate, { markOverdue: true })} ·{" "}
-                      {item.myStatus.replace("_", " ")}
+                      {formatShortDate(item.dueDate, { markOverdue: true })}
+                      {item.myStatus !== "overdue"
+                        ? ` · ${item.myStatus.replace("_", " ")}`
+                        : ""}
                       {item.changedSinceLastReview
                         ? " · page changed since you last reviewed"
                         : ""}

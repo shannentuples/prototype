@@ -740,7 +740,19 @@ button.my-review-link {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel);
+  color: var(--ink);
   cursor: pointer;
+}
+
+button.my-review-link .my-review-title {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+button.my-review-link .meta {
+  color: var(--muted);
 }
 
 button.my-review-link:hover {
